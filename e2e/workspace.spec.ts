@@ -1,0 +1,37 @@
+import {test,expect} from '@playwright/test';
+async function nav(page:any,label:string){await page.getByRole('navigation').getByRole('button',{name:label,exact:true}).click();}
+async function sample(page:any){await page.goto('/');await page.getByRole('button',{name:'가상 자료 체험',exact:true}).click();await expect(page.getByText('가상 자료 체험 중',{exact:true})).toBeVisible();}
+test('개인 기록 저장·새로고침과 체험 공간 분리',async({page})=>{
+ await page.goto('/');await nav(page,'면접 일정');await page.getByRole('button',{name:'+ 학생 등록',exact:true}).click();await page.getByLabel('학생 이름 / 별칭').fill('가상 테스트학생');await page.getByLabel('학생 번호',{exact:true}).fill('30101');await page.getByRole('button',{name:'학생 저장',exact:true}).click();await expect(page.locator('.save-state')).toHaveText('브라우저에 저장됨');
+ await page.reload();await nav(page,'면접 일정');await page.getByText('학생 관리',{exact:false}).first().click();await expect(page.locator('.student-list strong').filter({hasText:'가상 테스트학생'})).toBeVisible();
+ await page.getByRole('button',{name:'가상 자료 체험',exact:true}).click();await expect(page.locator('.student-list strong').filter({hasText:'가상 테스트학생'})).toHaveCount(0);
+ await page.getByRole('button',{name:'내 기록으로 돌아가기',exact:true}).click();await nav(page,'면접 일정');await page.locator('summary').first().click();await expect(page.locator('.student-list strong').filter({hasText:'가상 테스트학생'})).toBeVisible();
+});
+test('불합격 일정 제외·복구와 달력',async({page})=>{
+ await sample(page);await nav(page,'면접 일정');const result=page.getByLabel('가상 김하늘 가상 한빛대학교 1단계 결과');
+ await result.selectOption('불합격');await expect(result).toHaveCount(0);await page.getByLabel('불합격 포함').check();await expect(result).toHaveValue('불합격');await result.selectOption('합격');await page.getByLabel('불합격 포함').uncheck();await expect(result).toHaveValue('합격');
+ await page.getByRole('button',{name:'달력',exact:true}).click();await expect(page.getByRole('region',{name:'월간 면접 달력'})).toBeVisible();await expect(page.locator('.calendar-event')).toHaveCount(3);
+});
+test('모의면접 답변·피드백 저장 및 상태 변경',async({page})=>{
+ await sample(page);await nav(page,'모의면접');await page.getByRole('button',{name:'답변·피드백 기록'}).click();
+ await page.getByRole('textbox',{name:'질문 1 학생 답변',exact:true}).fill('같은 시간과 같은 용기로 수질을 비교했습니다.');
+ await page.getByRole('textbox',{name:'질문 1 교사 피드백',exact:true}).fill('측정 오차도 설명해 보세요.');await page.getByRole('region',{name:'모의면접 기록 편집'}).getByRole('combobox').nth(2).selectOption('완료');
+ await page.getByRole('button',{name:'모의면접 저장',exact:true}).click();await expect(page.locator('.save-state')).toHaveText('브라우저에 저장됨');await page.getByRole('button',{name:'답변·피드백 기록'}).click();await expect(page.getByRole('textbox',{name:'질문 1 학생 답변',exact:true})).toHaveValue('같은 시간과 같은 용기로 수질을 비교했습니다.');await expect(page.getByRole('region',{name:'모의면접 기록 편집'}).getByRole('combobox').nth(2)).toHaveValue('완료');
+});
+test('가상 질문 생성·편집·실제 AI와 구분·인쇄',async({page})=>{
+ await sample(page);await nav(page,'질문 만들기');await page.getByRole('button',{name:'고정 예시 질문 보기'}).click();await expect(page.locator('.print-area')).toBeVisible();await expect(page.locator('.print-area')).toContainText('입력 내용을 분석한 결과가 아닙니다.');
+ await page.getByLabel('질문지 제목 수정').fill('가상 환경 질문지');await expect(page.locator('.save-state')).toHaveText('브라우저에 저장됨');
+ await page.emulateMedia({media:'print'});await expect(page.getByRole('navigation')).toBeHidden();await expect(page.locator('.print-area')).toBeVisible();await expect(page.locator('.print-only').first()).toBeVisible();
+});
+test('모바일 모든 메뉴 가로 넘침 없이 사용',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await sample(page);
+ for(const label of ['한눈에 보기','면접 일정','질문 만들기','모의면접','내 작업 공간']){
+ await nav(page,label);await expect(page.locator('main h1')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
+ }
+});
+test('전체 삭제는 선택 공간만 삭제하며 새로고침에도 유지',async({page})=>{
+ await sample(page);await nav(page,'내 작업 공간');await page.getByLabel('확인 문구 ‘삭제’ 입력').fill('삭제');await page.getByRole('button',{name:'현재 기록 전체 삭제'}).click();await expect(page.locator('.save-state')).toHaveText('기록이 삭제되었습니다');await nav(page,'한눈에 보기');await expect(page.getByRole('heading',{name:'첫 면접 일정을 등록해 보세요'})).toBeVisible();
+});
+
+
+

@@ -6,6 +6,13 @@ import { createWorker } from 'tesseract.js';
 GlobalWorkerOptions.workerSrc = pdfWorker;
 export interface PdfProgress {page: number; total: number; progress: number; status: string}
 const aborted = () => new DOMException('취소됨', 'AbortError');
+function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const cancel = () => reject(aborted());
+    if (signal.aborted) cancel(); else signal.addEventListener('abort', cancel, {once: true});
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', cancel));
+  });
+}
 
 /** File bytes and rendered pages stay in memory. Only local bundled engine assets are fetched. */
 export async function extractPdf(file: File, onProgress: (progress: PdfProgress) => void, signal: AbortSignal): Promise<string> {
@@ -13,16 +20,17 @@ export async function extractPdf(file: File, onProgress: (progress: PdfProgress)
   if (!file.name.toLowerCase().endsWith('.pdf')) throw new Error('PDF 파일만 읽을 수 있습니다.');
   if (signal.aborted) throw aborted();
   const bytes = new Uint8Array(await file.arrayBuffer());
+  if (signal.aborted) throw aborted();
   const task = getDocument({data: bytes, useSystemFonts: true});
   let worker: Awaited<ReturnType<typeof createWorker>> | undefined;
   let renderTask: RenderTask | undefined;
   // A cancellation destroys PDF processing and the OCR worker; there is no file upload.
-  const cancel = () => { renderTask?.cancel(); void task.destroy(); if (worker) void worker.terminate(); };
+  const cancel = () => { renderTask?.cancel(); void task.destroy().catch(() => undefined); if (worker) void worker.terminate().catch(() => undefined); };
   signal.addEventListener('abort', cancel, {once: true});
   let currentPage = 0;
   let pageCount = 0;
   try {
-    const pdf = await task.promise;
+    const pdf = await withAbort(task.promise, signal);
     pageCount = pdf.numPages;
     if (pageCount > 40) throw new Error('한 번에 40쪽까지 읽을 수 있습니다. PDF를 나누어 주세요.');
     const parts: string[] = [];
@@ -30,17 +38,21 @@ export async function extractPdf(file: File, onProgress: (progress: PdfProgress)
       if (signal.aborted) throw aborted();
       currentPage = index;
       onProgress({page: index, total: pageCount, progress: 0, status: '페이지 읽는 중'});
-      const page = await pdf.getPage(index);
-      const content = await page.getTextContent();
+      const page = await withAbort(pdf.getPage(index), signal);
+      const content = await withAbort(page.getTextContent(), signal);
       let text = content.items.map(item => 'str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : '').join('').trim();
       if (text.replace(/\s/g, '').length < 20) {
         if (!worker) {
           const base = new URL(import.meta.env.BASE_URL, window.location.href).href;
-          worker = await createWorker('kor+eng', 1, {
+          const pendingWorker = createWorker('kor+eng', 1, {
             workerPath: `${base}ocr/worker.min.js`, corePath: `${base}ocr/core`, langPath: `${base}ocr/lang`,
             cacheMethod: 'none', workerBlobURL: false,
             logger: progress => onProgress({page: currentPage, total: pageCount, progress: progress.progress || 0, status: progress.status === 'recognizing text' ? '한국어·영어 글자 인식 중' : 'OCR 엔진 준비 중'}),
+          }).then(async created => {
+            if (signal.aborted) {await created.terminate(); throw aborted();}
+            return created;
           });
+          worker = await withAbort(pendingWorker, signal);
         }
         if (signal.aborted) throw aborted();
         const viewport = page.getViewport({scale: 1.8});
@@ -51,9 +63,9 @@ export async function extractPdf(file: File, onProgress: (progress: PdfProgress)
         const context = canvas.getContext('2d');
         if (!context) throw new Error('이 브라우저에서 PDF 이미지를 처리할 수 없습니다.');
         renderTask = page.render({canvasContext: context, canvas, viewport: limited});
-        await renderTask.promise;
+        await withAbort(renderTask.promise, signal);
         renderTask = undefined;
-        const result = await worker.recognize(canvas);
+        const result = await withAbort(worker.recognize(canvas), signal);
         text = result.data.text.trim();
         canvas.width = 0; canvas.height = 0;
       }
