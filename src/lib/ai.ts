@@ -42,6 +42,7 @@ export function parseGenerationRequest(value: unknown): GenerationRequest {
       year: string(item.year, 10), kind: string(item.kind, 40), source: string(item.source, 500), text: string(item.text, 6000, true),
     };
   });
+  if (new Set(references.map(ref => ref.id)).size !== references.length) throw new Error('INVALID_INPUT');
   const result: GenerationRequest = {type: value.type as InterviewType, department: string(value.department, 100, true), excerpt: string(value.excerpt, 8000), references, count: Number(value.count), confirmedNonPersonal: true};
   if (result.type === '학생부' && result.excerpt.trim().length < 10) throw new Error('EXCERPT_REQUIRED');
   if (result.type === '제시문' && !references.length) throw new Error('REFERENCE_REQUIRED');
@@ -54,7 +55,7 @@ export function parseGeneratedContent(value: unknown, referenceIds: string[], ma
   if (!isRecord(value) || !Array.isArray(value.questions) || !value.questions.length || value.questions.length > maxQuestions) throw new Error('INVALID_OUTPUT');
   const passage = string(value.passage, 8000);
   const questions = value.questions.map((item): GeneratedQuestion => {
-    if (!isRecord(item) || !Array.isArray(item.sourceIds) || item.sourceIds.length > 5 || item.sourceIds.some(id => typeof id !== 'string' || !referenceIds.includes(id))) throw new Error('INVALID_OUTPUT');
+    if (!isRecord(item) || !Array.isArray(item.sourceIds) || item.sourceIds.length > 5 || (referenceIds.length > 0 && item.sourceIds.length === 0) || new Set(item.sourceIds).size !== item.sourceIds.length || item.sourceIds.some(id => typeof id !== 'string' || !referenceIds.includes(id))) throw new Error('INVALID_OUTPUT');
     return {text: string(item.text, 1500, true), followUp: string(item.followUp, 1500), intent: string(item.intent, 1500), evidence: string(item.evidence, 2000), sourceIds: item.sourceIds as string[], sampleAnswer: string(item.sampleAnswer, 4000), rubric: string(item.rubric, 2000)};
   });
   return {passage, questions};
@@ -77,7 +78,10 @@ const systemInstruction = `너는 교사의 면접 연습 자료 작성을 돕�
 학생부형은 제공된 가상/비개인 활동 발췌문에 근거해 질문, 꼬리질문, 의도, 근거를 작성한다.
 제시문형은 참고 자료를 그대로 복제하지 않고 새로운 연습용 제시문을 passage에 작성하며 첫머리에 'AI 창작 연습 제시문'이라고 쓴다. 예시 답안과 평가 관점을 포함한다.
 인적성형은 학과와 입력된 비개인 관심 주제를 중심으로 질문을 만든다.
-sourceIds에는 실제로 참고한 입력 references의 id만 쓴다. 출처가 없으면 빈 배열을 쓴다.
+sourceIds에는 실제로 참고한 입력 references의 id만 쓴다. references가 있으면 모든 질문에서 적어도 하나를 실제 근거로 활용하고 그 id를 표시한다. references가 없을 때만 빈 배열을 쓴다.
+각 참고 자료의 대학·계열·면접 유형·연도 범위를 지킨다. 대학 공통 자료를 특정 대학의 기출로 단정하거나 다른 대학의 경향을 섞지 않는다.
+입력 source에 있는 원본 파일명과 PDF 페이지가 근거 위치다. 새로운 파일명·페이지·출처를 만들지 않는다. evidence에는 선택한 자료의 어떤 평가 관점이나 질문 경향을 적용했는지 구체적으로 설명한다.
+새 질문은 출처를 참고해 만든 연습 문제이며 원본의 실제 기출이라고 주장하지 않는다. 요약에 없는 원문 제시문·수식·도표·정답은 추정하지 않는다.
 각 질문은 text, followUp, intent, evidence, sourceIds, sampleAnswer, rubric을 가진다.
 제시문형 외에는 passage를 빈 문자열로 쓴다. count 이하의 질문을 반환한다. 민감한 개인 신상 추측이나 합격 확률 예측은 하지 않는다.`;
 

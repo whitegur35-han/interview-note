@@ -6,6 +6,7 @@ import { AI_MODEL, createGeminiRequestBody, demoQuestions, generateQuestions, pa
 import type { GeneratedContent, GenerationRequest } from '../lib/ai';
 import { extractPdf } from '../lib/pdf';
 import type { PdfProgress } from '../lib/pdf';
+import { catalogReferences, findCatalogReferences } from '../lib/referenceCatalog';
 
 interface Props extends DataProps {apiKey: string; demo: boolean}
 const newReference = (): Reference => ({id: '', university: '', department: '', year: '', kind: '면접 후기', source: '', text: ''});
@@ -16,6 +17,8 @@ export default function Generator({data, onChange, apiKey, demo}: Props) {
   const [studentId, setStudentId] = useState('');
   const [applicationId, setApplicationId] = useState('');
   const [department, setDepartment] = useState('');
+  const [university, setUniversity] = useState('');
+  const [field, setField] = useState('전체');
   const [title, setTitle] = useState('');
   const [count, setCount] = useState(4);
   const [localText, setLocalText] = useState('');
@@ -40,12 +43,28 @@ export default function Generator({data, onChange, apiKey, demo}: Props) {
   const activeSet = data.questionSets.find(set => set.id === activeSetId);
   const applications = data.applications.filter(app => app.studentId === studentId);
   const currentStudent = data.students.find(student => student.id === studentId);
+  const allReferences: Reference[] = [...data.references, ...catalogReferences];
+  const selectedReferences = allReferences.filter(ref => selectedRefs.includes(ref.id));
+  const catalogMatches = findCatalogReferences({university, field, type});
+  const catalogUniversities = [...new Set(catalogReferences.map(ref => ref.university))].filter(value => value && value !== '공통').sort((a, b) => a.localeCompare(b, 'ko'));
+  const normalizeUniversity = (value: string) => value.replace(/\s/g, '').replace(/대학교$/, '대').replace(/대학$/, '대');
+  const mismatchedManualReferences = data.references.filter(ref => selectedRefs.includes(ref.id) && university.trim() && ref.university.trim() && ref.university !== '공통' && normalizeUniversity(ref.university) !== normalizeUniversity(university));
 
   const resetPreview = () => { setPreview(null); setConfirmed(false); setFreeConfirmed(false); };
+  function toggleReference(id: string, checked: boolean) {
+    if (checked && selectedRefs.length >= 5) {setError('참고 자료는 직접 등록한 자료와 PDF 분석 자료를 합쳐 최대 5개까지 선택할 수 있습니다.'); return;}
+    setSelectedRefs(checked ? [...selectedRefs, id] : selectedRefs.filter(item => item !== id));
+    resetPreview();
+  }
+  function clearCatalogSelection() {
+    setSelectedRefs(selectedRefs.filter(id => !catalogReferences.some(ref => ref.id === id)));
+  }
   function selectApplication(id: string) {
     setApplicationId(id);
     const app = applications.find(item => item.id === id);
-    if (app) setDepartment(app.department);
+    if (app) {setDepartment(app.department); setUniversity(app.university);}
+    else setUniversity('');
+    clearCatalogSelection();
     resetPreview();
   }
   async function loadPdf(file?: File) {
@@ -66,14 +85,14 @@ export default function Generator({data, onChange, apiKey, demo}: Props) {
     setRefForm(newReference()); setShowRefForm(false); resetPreview(); setError(''); setMessage('참고 자료를 이 브라우저에 저장했습니다.');
   }
   function removeReference(id: string) {
-    if (!window.confirm('참고 자료를 삭제할까요? 저장된 질문의 근거 문장은 유지되지만 원문 연결은 사라집니다.')) return;
+    if (!window.confirm('참고 자료를 삭제할까요? 출처 사본을 함께 저장한 질문지는 출처가 유지됩니다. 이전 질문지는 원문 연결이 사라질 수 있습니다.')) return;
     onChange({...data, references: data.references.filter(item => item.id !== id)});
     setSelectedRefs(selectedRefs.filter(item => item !== id)); resetPreview();
   }
   function preparePreview() {
     setError(''); setMessage('');
     try {
-      const payload = parseGenerationRequest({type, department: department.trim(), excerpt: excerpt.trim(), count, references: data.references.filter(ref => selectedRefs.includes(ref.id)), confirmedNonPersonal: true});
+      const payload = parseGenerationRequest({type, department: department.trim(), excerpt: excerpt.trim(), count, references: selectedReferences, confirmedNonPersonal: true});
       const text = JSON.stringify(payload);
       if (suspectedPersonalData(text) || data.students.some(student => student.name.trim().length >= 2 && text.includes(student.name.trim()))) {
         throw new Error('PERSONAL_DATA');
@@ -86,7 +105,7 @@ export default function Generator({data, onChange, apiKey, demo}: Props) {
   }
   function addSet(content: GeneratedContent, mode: 'demo' | 'ai') {
     const current = latest.current;
-    const set: QuestionSet = {id: uid(), studentId, applicationId, title: title.trim() || `${type} 면접 연습`, type, createdAt: new Date().toISOString(), mode, passage: content.passage, questions: content.questions.map(question => ({...question, id: uid()}))};
+    const set: QuestionSet = {id: uid(), studentId, applicationId, title: title.trim() || `${type} 면접 연습`, type, createdAt: new Date().toISOString(), mode, passage: content.passage, questions: content.questions.map(question => ({...question, id: uid()})), sources: mode === 'ai' && preview ? preview.references.map(ref => ({...ref})) : []};
     current.onChange({...current.data, questionSets: [set, ...current.data.questionSets]});
     setActiveSetId(set.id); setMessage(mode === 'demo' ? '고정된 가상 예시를 불러왔습니다. 입력 자료를 분석한 AI 결과가 아닙니다.' : '질문지를 저장했습니다. 질문과 근거를 검토하고 수정해 주세요.');
   }
@@ -120,14 +139,14 @@ export default function Generator({data, onChange, apiKey, demo}: Props) {
     <section className="panel no-print">
       <div className="card-title"><h2>01 · 연습 방향 정하기</h2><span className="badge">{demo ? '가상 체험' : '내 브라우저 기록'}</span></div>
       <fieldset disabled={busy} className="form-grid">
-        <label className="field">면접 유형<select value={type} onChange={event => {setType(event.target.value as InterviewType); resetPreview();}}>{interviewTypes.map(value => <option key={value}>{value}</option>)}</select></label>
-        <label className="field">학생 연결<select value={studentId} onChange={event => {setStudentId(event.target.value); setApplicationId(''); resetPreview();}}><option value="">연결하지 않음</option>{data.students.map(student => <option key={student.id} value={student.id}>{student.number} {student.name}</option>)}</select></label>
+        <label className="field">면접 유형<select value={type} onChange={event => {setType(event.target.value as InterviewType); clearCatalogSelection(); resetPreview();}}>{interviewTypes.map(value => <option key={value}>{value}</option>)}</select></label>
+        <label className="field">학생 연결<select value={studentId} onChange={event => {setStudentId(event.target.value); setApplicationId(''); setUniversity(''); clearCatalogSelection(); resetPreview();}}><option value="">연결하지 않음</option>{data.students.map(student => <option key={student.id} value={student.id}>{student.number} {student.name}</option>)}</select></label>
         <label className="field">지원 대학 연결<select value={applicationId} onChange={event => selectApplication(event.target.value)}><option value="">연결하지 않음</option>{applications.map(app => <option key={app.id} value={app.id}>{app.university} · {app.department}</option>)}</select></label>
         <label className="field">학과·전공<input value={department} maxLength={100} placeholder="예: 환경공학과" onChange={event => {setDepartment(event.target.value); resetPreview();}}/></label>
         <label className="field">질문지 제목<input value={title} maxLength={100} placeholder={`${type} 면접 연습`} onChange={event => setTitle(event.target.value)}/></label>
         <label className="field">AI 질문 수<select value={count} onChange={event => {setCount(Number(event.target.value)); resetPreview();}}>{[2, 4, 6, 8].map(n => <option key={n} value={n}>{n}개</option>)}</select></label>
       </fieldset>
-      <p className="muted">학생·지원 대학 연결은 브라우저 안에서만 사용합니다. 학생 이름과 번호는 AI 요청 항목에 포함하지 않습니다.</p>
+      <p className="muted">학생·지원 일정의 연결 ID와 학생 이름·번호는 AI 요청 항목에 포함하지 않습니다. 입력한 학과·발췌문과 선택한 참고자료의 대학·출처·분석 내용은 전송 확인 후 AI에 전달합니다.</p>
     </section>
     <section className="panel no-print">
       <div className="card-title"><h2>02 · 자료 읽기와 발췌</h2><FileText size={20}/></div>
@@ -143,8 +162,33 @@ export default function Generator({data, onChange, apiKey, demo}: Props) {
       <label className="field">전송할 활동 발췌문·관심 주제<textarea rows={5} maxLength={8000} value={excerpt} disabled={busy} onChange={event => {setExcerpt(event.target.value); resetPreview();}} placeholder="가상 활동 또는 개인을 식별하지 않는 일반적인 탐구 주제를 직접 작성하세요."/></label>
       <div className="toolbar"><span className="muted">{excerpt.length.toLocaleString()} / 8,000자</span><button className="btn ghost" disabled={busy} onClick={() => {setExcerpt(exampleExcerpt); if (!department) setDepartment('환경공학과'); resetPreview();}}>가상 발췌문 넣기</button></div>
     </section>
+    <section className="panel no-print" aria-label="PDF 분석 참고자료">
+      <div className="card-title"><div><p className="eyebrow">SOURCE LIBRARY</p><h2>PDF에서 정리한 면접 참고자료</h2></div><span className="badge">{catalogMatches.length}개 검색 결과</span></div>
+      <p className="muted">대학·계열·현재 면접 유형에 맞는 분석 요약을 선택하세요. 원본 PDF 전체를 보내지 않고, 선택한 요약과 파일명·PDF 페이지를 질문 생성에 사용합니다. 자료 속 전형 정보는 해당 자료 연도 기준입니다.</p>
+      <fieldset className="form-grid" disabled={busy}>
+        <label className="field">참고자료 대학 검색<input list="catalog-universities" maxLength={100} value={university} placeholder="예: 서울대학교 · 비워 두면 전체 대학" onChange={event => {setUniversity(event.target.value); clearCatalogSelection(); resetPreview();}}/><datalist id="catalog-universities">{catalogUniversities.map(value => <option key={value} value={value}/>)}</datalist></label>
+        <label className="field">참고자료 계열<select value={field} onChange={event => {setField(event.target.value); clearCatalogSelection(); resetPreview();}}>{['전체', '인문사회', '자연과학', '공통'].map(value => <option key={value}>{value}</option>)}</select></label>
+      </fieldset>
+      <p className="muted">현재 유형: {type} · 대학 공통 자료는 특정 대학의 기출을 뜻하지 않습니다. 페이지는 책에 인쇄된 쪽수가 아닌 PDF 파일의 1쪽부터 셉니다.</p>
+      {university.trim() && catalogMatches.length > 0 && catalogMatches.every(ref => ref.university === '공통') && <div className="alert" role="status">현재 조건에 맞는 {university}의 대학별 분석 자료가 없어 공통 자료만 표시합니다. 이 자료를 해당 대학의 기출 경향으로 단정하지 마세요.</div>}
+      {!catalogMatches.length && <div className="empty-state">조건에 맞는 분석 자료가 없습니다. 다른 대학의 자료를 해당 대학의 기출로 대신 사용하지 않습니다. 대학 검색이나 계열을 바꾸거나 직접 자료를 등록해 주세요.</div>}
+      <div style={{maxHeight: '32rem', overflowY: 'auto'}}>
+        {catalogMatches.map(ref => <article className="list-card" key={ref.id}>
+          <label className="checkbox-field"><input type="checkbox" checked={selectedRefs.includes(ref.id)} disabled={busy || (!selectedRefs.includes(ref.id) && selectedRefs.length >= 5)} onChange={event => toggleReference(ref.id, event.target.checked)}/><strong>{ref.university || '대학 공통'} · {ref.department || ref.field} · {ref.interviewType}</strong></label>
+          <p className="muted">{ref.year} · {ref.kind}</p>
+          <p className="preserve-lines">{ref.fileName} · PDF {ref.pages.join(', ')}쪽</p>
+          <details><summary>AI에 전달할 분석 내용 확인</summary><p className="preserve-lines">{ref.text}</p></details>
+        </article>)}
+      </div>
+      <div className="transmission-preview" aria-label="선택한 참고자료">
+        <h3>질문 생성에 사용할 자료 · {selectedReferences.length}/5</h3>
+        {!selectedReferences.length ? <p className="muted">아직 선택한 자료가 없습니다. 목록을 보는 것만으로 전송되지 않습니다.</p> : selectedReferences.map(ref => <div key={ref.id} className="list-card"><strong>{ref.university || '대학 공통'} · {ref.department} · {ref.kind}</strong><p className="muted">{ref.source || '출처 미기재'}</p><button className="btn ghost" disabled={busy} onClick={() => toggleReference(ref.id, false)}>선택 해제</button></div>)}
+        <p className="muted">대학·계열·면접 유형을 바꾸면 PDF 분석 자료 선택을 해제합니다. 직접 등록한 자료는 유지되므로 전송 전에 목적에 맞는지 확인하세요.</p>
+        {mismatchedManualReferences.length > 0 && <p className="alert">직접 선택한 자료 중 현재 대학 검색과 다른 대학의 자료가 있습니다: {[...new Set(mismatchedManualReferences.map(ref => ref.university))].join(', ')}. 비교 연습 목적이 아니라면 선택을 해제해 주세요.</p>}
+      </div>
+    </section>
     <section className="panel no-print">
-      <div className="card-title"><h2>참고 자료 보관함</h2><button className="btn secondary" onClick={() => {setRefForm(newReference()); setShowRefForm(!showRefForm);}} disabled={busy}><Plus size={16}/> 자료 추가</button></div>
+      <div className="card-title"><h2>직접 등록한 참고 자료</h2><button className="btn secondary" onClick={() => {setRefForm(newReference()); setShowRefForm(!showRefForm);}} disabled={busy}><Plus size={16}/> 자료 추가</button></div>
       <p className="muted">대학별 공개 면접 후기·기출 자료를 직접 등록하세요. 선택한 자료의 내용과 출처만 전송 미리보기에 포함됩니다.</p>
       {showRefForm && <form className="reference-form" onSubmit={event => {event.preventDefault(); saveReference();}}>
         <div className="form-grid">
@@ -157,9 +201,9 @@ export default function Generator({data, onChange, apiKey, demo}: Props) {
         <label className="field">참고할 내용<textarea rows={6} maxLength={6000} required value={refForm.text} onChange={e => setRefForm({...refForm, text: e.target.value})}/></label>
         <div className="toolbar"><button className="btn primary" type="submit">자료 저장</button><button className="btn ghost" type="button" onClick={() => setShowRefForm(false)}>취소</button></div>
       </form>}
-      {!data.references.length && <div className="empty-state">아직 참고 자료가 없습니다. 자료 없이 생성하면 일반 연습 질문으로 표시됩니다.</div>}
+      {!data.references.length && <div className="empty-state">직접 등록한 자료가 없습니다. 위의 PDF 분석 자료를 선택하거나 새로운 자료를 추가할 수 있습니다.</div>}
       {data.references.map(ref => <div className="list-card" key={ref.id}>
-        <label><input type="checkbox" checked={selectedRefs.includes(ref.id)} disabled={busy} onChange={e => {setSelectedRefs(e.target.checked ? [...selectedRefs, ref.id] : selectedRefs.filter(id => id !== ref.id)); resetPreview();}}/> <strong>{ref.university || '대학 미지정'} · {ref.kind}</strong> <span className="muted">{ref.year} {ref.department}</span></label>
+        <label><input type="checkbox" checked={selectedRefs.includes(ref.id)} disabled={busy || (!selectedRefs.includes(ref.id) && selectedRefs.length >= 5)} onChange={e => toggleReference(ref.id, e.target.checked)}/> <strong>{ref.university || '대학 미지정'} · {ref.kind}</strong> <span className="muted">{ref.year} {ref.department}</span></label>
         <p className="muted">{ref.source || '출처 미기재'} · {ref.text.length.toLocaleString()}자</p>
         <div className="toolbar"><button className="btn ghost" disabled={busy} onClick={() => {setRefForm({...ref}); setShowRefForm(true);}}>수정</button><button className="btn ghost danger" disabled={busy} onClick={() => removeReference(ref.id)}>삭제</button></div>
       </div>)}
@@ -200,7 +244,7 @@ export default function Generator({data, onChange, apiKey, demo}: Props) {
           <label className="field">평가 관점<textarea rows={2} value={question.rubric} onChange={e => editQuestion(question.id, {rubric: e.target.value})}/></label>
         </div>
         <div className="print-only"><p>{question.text}</p><p>꼬리질문: {question.followUp}</p><p>의도: {question.intent}</p><p>근거: {question.evidence}</p><p>답변 방향: {question.sampleAnswer}</p><p>평가 관점: {question.rubric}</p></div>
-        {!!question.sourceIds.length && <p className="muted">참고: {question.sourceIds.map(id => {const ref = data.references.find(item => item.id === id); return ref ? `${ref.university} ${ref.kind} (${ref.source || '출처 미기재'})` : '삭제된 참고 자료';}).join(' / ')}</p>}
+        {!!question.sourceIds.length && <div className="reference-citations"><strong>참고한 자료 · 파일명과 PDF 페이지</strong>{question.sourceIds.map(id => {const ref = activeSet.sources?.find(item => item.id === id) ?? allReferences.find(item => item.id === id); return <p className="muted" key={id}>{ref ? `${ref.university} ${ref.kind} · ${ref.source || '출처 미기재'}` : '이전 질문지의 참고 자료를 찾을 수 없습니다.'}</p>;})}<p className="muted">출처를 참고해 새로 만든 연습 질문입니다. 원본의 실제 기출 문항과 같다는 뜻은 아닙니다.</p></div>}
       </article>)}
     </section>}
     {!currentStudent && studentId && <p className="alert no-print">연결된 학생이 없습니다. 학생 선택을 다시 확인해 주세요.</p>}

@@ -1,0 +1,45 @@
+[
+  {
+    "id": "pdf-1",
+    "fileName": "2027 제시문 면접 워크북(인문사회).pdf",
+    "pageCount": 191,
+    "pagesWithAtLeast40TextCharacters": 0,
+    "scannedWorkbook": true
+  },
+  {
+    "id": "pdf-2",
+    "fileName": "2027 제시문 면접 워크북(자연과학).pdf",
+    "pageCount": 393,
+    "pagesWithAtLeast40TextCharacters": 0,
+    "scannedWorkbook": true
+  },
+  {
+    "id": "pdf-3",
+    "fileName": "2027대입 수시모집 대비 제시문 면접 자료집.pdf",
+    "pageCount": 391,
+    "pagesWithAtLeast40TextCharacters": 379,
+    "scannedWorkbook": false
+  },
+  {
+    "id": "pdf-4",
+    "fileName": "2026 선행학습영향평가 보고서 공개 면접 문항 (TEAM 진심).pdf",
+    "pageCount": 36,
+    "pagesWithAtLeast40TextCharacters": 36,
+    "scannedWorkbook": false
+  },
+  {
+    "id": "pdf-5",
+    "fileName": "2026 학년도 대입을 위한 면접 전략 자료집(학생부 기반 면접).pdf",
+    "pageCount": 544,
+    "pagesWithAtLeast40TextCharacters": 514,
+    "scannedWorkbook": false
+  },
+  {
+    "id": "pdf-6",
+    "fileName": "2027 강원진학지원센터가 알려주는 셀프면접가이드북.pdf",
+    "pageCount": 122,
+    "pagesWithAtLeast40TextCharacters": 114,
+    "scannedWorkbook": false
+  }
+]
+

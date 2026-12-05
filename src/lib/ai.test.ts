@@ -29,6 +29,19 @@ describe('generation input boundary', () => {
     expect(() => parseGeneratedContent({passage: '', questions: []}, [])).toThrow();
     expect(parseGeneratedContent({passage: '', questions: [question]}, []).questions).toHaveLength(1);
   });
+  it('requires each grounded question to cite a supplied reference without duplicate IDs', () => {
+    expect(() => parseGeneratedContent({passage: '', questions: [question]}, ['pdf-source'])).toThrow('INVALID_OUTPUT');
+    expect(() => parseGeneratedContent({passage: '', questions: [{...question, sourceIds: ['pdf-source', 'pdf-source']}]}, ['pdf-source'])).toThrow('INVALID_OUTPUT');
+    expect(parseGeneratedContent({passage: '', questions: [{...question, sourceIds: ['pdf-source']}]}, ['pdf-source']).questions[0].sourceIds).toEqual(['pdf-source']);
+  });
+  it('preserves reviewed PDF provenance while dropping catalog-only metadata', () => {
+    const ref = {id: 'pdf-source', university: '가상대학교', department: '인문사회', year: '2027', kind: '분석 요약', source: '가상 면접 자료.pdf · PDF 12, 13쪽', text: '서로 다른 관점을 비교하고 근거를 들어 평가한다.'};
+    const parsed = parseGenerationRequest({...input, references: [{...ref, fileName: '가상 면접 자료.pdf', pages: [12, 13], privatePath: 'never sent'}]});
+    expect(parsed.references).toEqual([ref]);
+    expect(JSON.stringify(createGeminiRequestBody(parsed))).toContain('PDF 12, 13쪽');
+    expect(JSON.stringify(parsed)).not.toContain('privatePath');
+    expect(() => parseGenerationRequest({...input, references: [ref, ref]})).toThrow('INVALID_INPUT');
+  });
 });
 
 describe('Google browser-direct BYOK', () => {
@@ -51,6 +64,15 @@ describe('Google browser-direct BYOK', () => {
     await expect(generateQuestions('bad key', input)).rejects.toThrow('형식');
     await expect(generateQuestions(key, {...input, excerpt: '성명: 실제학생'})).rejects.toThrow('전송 내용');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('sends selected source text and page provenance and validates the returned source ID', async () => {
+    const reference = {id: 'pdf-page-12', university: '가상대학교', department: '인문사회', year: '2027', kind: '분석 요약', source: '가상 자료.pdf · PDF 12쪽', text: '대립하는 관점 비교와 근거 평가를 연습한다.'};
+    const generated = {...question, sourceIds: [reference.id]};
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(envelope({passage: '', questions: [generated]})))); vi.stubGlobal('fetch', fetchMock);
+    expect((await generateQuestions(key, {...input, references: [reference]})).questions[0].sourceIds).toEqual([reference.id]);
+    const actualRequest = JSON.parse(JSON.parse(fetchMock.mock.calls[0][1].body).contents[0].parts[0].text);
+    expect(actualRequest.references).toEqual([reference]);
+    expect(actualRequest.references[0].source).toContain('PDF 12쪽');
   });
   it.each([400, 401, 403, 404, 429, 503])('handles HTTP %i without retries, fallback, or provider error leaks', async status => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(`private error ${key}`, {status})); vi.stubGlobal('fetch', fetchMock);

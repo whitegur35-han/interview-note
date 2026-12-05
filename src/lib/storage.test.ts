@@ -16,6 +16,18 @@ function fixture(): AppData {
 }
 
 describe('persisted data validation', () => {
+  it('preserves source snapshots and rejects broken citations or secret snapshot fields', async () => {
+    const data=fixture();
+    const ref={id:'pdf-reference',university:'가상대학교',department:'',year:'2026',kind:'요약',source:'가상.pdf · PDF 3쪽',text:'가상 참고 자료'};
+    data.questionSets[0].sources=[ref];
+    data.questionSets[0].questions[0].sourceIds=[ref.id];
+    await saveData(data,false);
+    expect((await loadData(false)).questionSets[0].sources).toEqual([ref]);
+    const broken=structuredClone(data);broken.questionSets[0].sources=[];
+    expect(()=>validateData(broken)).toThrow();
+    Object.assign(ref,{apiKey:'not-real'});
+    expect(()=>validateData(data)).toThrow();
+  });
   it('accepts coherent records, empty workspaces, and generic question sets', () => {
     expect(validateData(fixture())).toEqual(fixture());
     expect(validateData(emptyData())).toEqual(emptyData());
