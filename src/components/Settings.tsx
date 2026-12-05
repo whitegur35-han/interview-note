@@ -11,7 +11,7 @@ export default function Settings({data,onRestore,onClear,apiKey,setApiKey,demo}:
  <div className="grid-2 settings-grid"><section className="panel"><h2>AI 연결</h2><p className="muted">Gemini 무료 계정의 키를 사용하세요. 키는 현재 탭을 닫거나 새로고침하면 사라집니다.</p>
  <label className="field">Gemini API 키<input type="password" autoComplete="off" spellCheck={false} value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder="현재 탭에서만 사용"/></label>
  <button className="btn ghost" onClick={()=>setApiKey('')} disabled={!apiKey}>키 지우기</button>
- <div className="alert"><strong>브라우저에서 Gemini로 직접 연결</strong></div><p className="helper">별도 서버 계정은 필요하지 않습니다. 본인의 키만 현재 탭에서 사용하세요. 키를 앱 코드에 넣거나 공용으로 공유하지 마세요. 이 기능은 과제·개인 실험용이며, 브라우저 확장 프로그램이나 악성 스크립트로부터 키의 안전을 보장하지 않습니다.</p>
+ <div className="alert"><strong>브라우저에서 Gemini로 직접 연결</strong></div><p className="helper">별도 서버 계정은 필요하지 않습니다. 본인의 키만 현재 탭에서 사용하세요. 키를 앱 코드에 넣거나 공용으로 공유하지 마세요. 브라우저 확장 프로그램이나 악성 스크립트로부터 키의 안전을 보장하지 않습니다.</p>
  <div className="alert">유료 프로젝트의 키를 입력하면 비용이 발생할 수 있습니다. 앱은 계정의 무료 여부를 확인할 수 없습니다. 무료 한도 소진 시 생성을 중단합니다.</div>
  <p className="helper">Gemini 무료 서비스에는 개인정보·기밀정보를 보내지 마세요. 이름만 가려도 내용으로 개인을 알아볼 수 있습니다. 가상·비개인·비기밀 자료만 확인 후 전송하세요.</p>
  <a href="https://aistudio.google.com/docs/terms" target="_blank" rel="noreferrer">Gemini 데이터 처리 조건 확인 ↗</a></section>
