@@ -1,4 +1,7 @@
 import {chromium} from '@playwright/test';
+import {access} from 'node:fs/promises';
+const exists=await access('docs/evidence/reference-before.png').then(()=>true,()=>false);
+if(exists)throw Error('Recorded baseline already exists. Do not overwrite the before-change evidence.');
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1050}});

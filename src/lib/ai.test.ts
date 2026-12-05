@@ -3,7 +3,7 @@ import { AI_ENDPOINT, AI_MODEL, createGeminiRequestBody, generateQuestions, pars
 import type { GenerationRequest } from './ai';
 
 const key = 'test_key_for_mock_requests_only_12345';
-const input: GenerationRequest = {type: '학생부', department: '환경공학과', excerpt: '가상 활동으로 교실 에너지 사용량을 비교하고 절전 방안을 토론했다.', references: [], count: 2, confirmedNonPersonal: true};
+const input: GenerationRequest = {type: '학생부', department: '환경공학과', excerpt: '가상 활동으로 교실 에너지 사용량을 비교하고 절전 방안을 토론했다.', references: [], count: 1, confirmedNonPersonal: true};
 const question = {text: '측정 조건을 어떻게 통제했나요?', followUp: '다른 변수는 무엇이 있나요?', intent: '탐구 타당성', evidence: '입력된 가상 활동', sourceIds: [], sampleAnswer: '사용 시간을 함께 기록합니다.', rubric: '변수 통제의 구체성'};
 const envelope = (content: unknown = {passage: '', questions: [question]}, finishReason = 'STOP') => ({candidates: [{finishReason, content: {parts: [{text: JSON.stringify(content)}]}}]});
 afterEach(() => {vi.unstubAllGlobals(); vi.useRealTimers();});
@@ -19,9 +19,12 @@ describe('generation input boundary', () => {
     expect(() => parseGenerationRequest({...input, excerpt: '연락처 010-1234-5678'})).toThrow();
     expect(() => parseGenerationRequest({...input, confirmedNonPersonal: false})).toThrow();
   });
-  it('requires reference passages and enforces count and size bounds', () => {
-    expect(() => parseGenerationRequest({...input, type: '제시문'})).toThrow('REFERENCE_REQUIRED');
-    expect(() => parseGenerationRequest({...input, count: 9})).toThrow();
+  it('allows university and department alone while enforcing count and size bounds', () => {
+    expect(parseGenerationRequest({...input, university: '가상대학교', excerpt: '', type: '학생부'}).university).toBe('가상대학교');
+    expect(parseGenerationRequest({...input, excerpt: '', type: '제시문'}).references).toEqual([]);
+    expect(parseGenerationRequest({...input, count: 10}).count).toBe(10);
+    expect(() => parseGenerationRequest({...input, count: 11})).toThrow();
+    expect(() => parseGenerationRequest({...input, count: 0})).toThrow();
     expect(() => parseGenerationRequest({...input, excerpt: 'a'.repeat(8001)})).toThrow();
   });
   it('rejects invented reference IDs and malformed output', () => {
@@ -45,6 +48,24 @@ describe('generation input boundary', () => {
 });
 
 describe('Google browser-direct BYOK', () => {
+  it('requests and accepts exactly ten main questions, excluding follow-ups from the count', async () => {
+    const questions = Array.from({length: 10}, (_, index) => ({...question, text: `주질문 ${index + 1}`, followUp: `꼬리질문 ${index + 1}`}));
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(envelope({passage: '', questions})))); vi.stubGlobal('fetch', fetchMock);
+    const result = await generateQuestions(key, {...input, count: 10});
+    expect(result.questions).toHaveLength(10);
+    expect(result.questions.every(item => item.followUp)).toBe(true);
+    const config = JSON.parse(fetchMock.mock.calls[0][1].body).generationConfig;
+    expect(config.responseSchema.properties.questions.minItems).toBe(10);
+    expect(config.responseSchema.properties.questions.maxItems).toBe(10);
+    expect(config.maxOutputTokens).toBe(16384);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it.each([1, 9, 11])('rejects %i main questions for a ten-question request without retrying', async returnedCount => {
+    const questions = Array.from({length: returnedCount}, (_, index) => ({...question, text: `주질문 ${index + 1}`}));
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(envelope({passage: '', questions})))); vi.stubGlobal('fetch', fetchMock);
+    await expect(generateQuestions(key, {...input, count: 10})).rejects.toThrow('요청한 주질문 10개');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
   it('uses the fixed Google endpoint, a key header, and the exact preview body', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(envelope()))); vi.stubGlobal('fetch', fetchMock);
     expect(await generateQuestions(key, input)).toEqual({passage: '', questions: [question]});

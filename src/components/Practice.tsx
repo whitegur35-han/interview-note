@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { DataProps, Practice as PracticeRecord, QuestionSet } from '../types';
 import { uid } from '../types';
@@ -13,11 +13,36 @@ function isCompatible(set: QuestionSet, studentId: string, applicationId: string
   return (!set.studentId || set.studentId === studentId) && (!set.applicationId || set.applicationId === applicationId);
 }
 
-export default function Practice({ data, onChange }: DataProps) {
+interface Props extends DataProps {
+  initialQuestionSetId?: string;
+  onInitialSetConsumed?: () => void;
+}
+
+export default function Practice({ data, onChange, initialQuestionSetId, onInitialSetConsumed }: Props) {
   const [draft, setDraft] = useState<PracticeRecord | null>(null);
   const [filterStudent, setFilterStudent] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [message, setMessage] = useState('');
+  const consumedInitialSet = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!initialQuestionSetId) {
+      consumedInitialSet.current = undefined;
+      return;
+    }
+    if (consumedInitialSet.current === initialQuestionSetId) return;
+    consumedInitialSet.current = initialQuestionSetId;
+    const set = data.questionSets.find((item) => item.id === initialQuestionSetId);
+    if (set) {
+      setDraft({ ...blankPractice(set.studentId), applicationId: set.applicationId, questionSetId: set.id });
+      setMessage(set.studentId
+        ? '선택한 질문지를 열었어요. 연습 일시와 답변을 기록한 뒤 저장해 주세요.'
+        : '선택한 공통 질문지를 열었어요. 질문을 먼저 확인하고, 기록을 저장할 때 연습 학생과 일시를 선택해 주세요.');
+    } else {
+      setMessage('선택한 질문지를 찾을 수 없어요. 저장된 질문지를 다시 선택해 주세요.');
+    }
+    onInitialSetConsumed?.();
+  }, [initialQuestionSetId, data.questionSets, onInitialSetConsumed]);
   const applications = data.applications.filter((item) => item.studentId === draft?.studentId);
   const questionSets = draft ? data.questionSets.filter((set) => isCompatible(set, draft.studentId, draft.applicationId)) : [];
   const selectedSet = questionSets.find((set) => set.id === draft?.questionSetId);
@@ -46,7 +71,8 @@ export default function Practice({ data, onChange }: DataProps) {
     if (!draft) return;
     if (hasWrittenAnswers() && !window.confirm('학생을 변경하면 현재 질문별 답변과 피드백을 초기화해요. 변경할까요?')) return;
     const applicationId = data.applications.find((item) => item.studentId === studentId && item.stage !== '불합격')?.id || '';
-    const questionSetId = data.questionSets.find((set) => isCompatible(set, studentId, applicationId))?.id || '';
+    const canKeep = data.questionSets.some((set) => set.id === draft.questionSetId && isCompatible(set, studentId, applicationId));
+    const questionSetId = canKeep ? draft.questionSetId : data.questionSets.find((set) => isCompatible(set, studentId, applicationId))?.id || '';
     setDraft({ ...draft, studentId, applicationId, questionSetId, answers: {}, feedback: {}, strengths: '', improvements: '', nextTask: '' });
   }
 
@@ -88,7 +114,7 @@ export default function Practice({ data, onChange }: DataProps) {
   return <section>
     <div className="page-heading"><div><p className="eyebrow">MOCK INTERVIEW</p><h1>모의면접</h1><p className="muted">질문에서 답변으로, 연습에서 자신감으로.</p></div><button className="btn primary" disabled={!data.students.length} onClick={startPractice}>+ 모의면접 추가</button></div>
     {message && <p className="alert" role="status">{message}</p>}
-    {!data.students.length && <div className="panel empty-state"><h2>연습할 학생을 먼저 등록해 주세요</h2><p>면접 일정의 학생 관리에서 등록한 뒤 질문지를 연결할 수 있어요.</p></div>}
+    {!data.students.length && <div className="panel empty-state"><h2>기록을 저장하려면 학생을 등록해 주세요</h2><p>공통 질문지는 아래에서 먼저 확인할 수 있어요. 답변을 저장하려면 면접 일정의 학생 관리에서 연습 학생을 등록해 주세요.</p></div>}
     {draft && <section className="panel" aria-label="모의면접 기록 편집"><h2>{draft.id ? '모의면접 기록 수정' : '새 모의면접 준비'}</h2><form onSubmit={savePractice}>
       <div className="form-grid">
         <label className="field">연습 학생<select required value={draft.studentId} onChange={(event) => changeStudent(event.target.value)}><option value="">학생 선택</option>{data.students.map((student) => <option key={student.id} value={student.id}>{student.name} {student.number}</option>)}</select></label>
@@ -98,18 +124,18 @@ export default function Practice({ data, onChange }: DataProps) {
         <label className="field">사용할 질문지<select required value={draft.questionSetId} onChange={(event) => changeQuestionSet(event.target.value)}><option value="">질문지 선택</option>{questionSets.map((set) => <option key={set.id} value={set.id}>{set.title} · {set.type}</option>)}</select><small className="muted">선택한 학생·대학과 연결된 질문지 또는 공통 질문지만 표시해요.</small></label>
       </div>
       {!questionSets.length && <p className="alert">연결할 질문지가 없어요. 질문 생성기에서 해당 학생·대학의 질문지를 먼저 저장해 주세요.</p>}
-      {selectedSet && <section aria-label="질문별 답변과 피드백"><div className="toolbar"><h3>{selectedSet.title}</h3><span className="badge">{selectedSet.questions.length}개 질문</span><span className="badge">{selectedSet.mode === 'demo' ? '가상 예시' : selectedSet.mode === 'ai' ? 'AI 생성' : '직접 작성'}</span></div>
+      {selectedSet && <section aria-label="질문별 답변과 피드백"><div className="toolbar"><h3>{selectedSet.title}</h3><span className="badge">메인 질문 {selectedSet.questions.length}개</span><span className="badge">꼬리질문 별도</span><span className="badge">{selectedSet.mode === 'demo' ? '가상 예시' : selectedSet.mode === 'ai' ? 'AI 생성' : '직접 작성'}</span></div>
         {selectedSet.passage && <div className="list-card"><h4>연습 제시문 · AI 창작 여부는 질문지에서 확인</h4><p className="preserve-lines">{selectedSet.passage}</p></div>}
-        {selectedSet.questions.map((question, index) => <article className="list-card" key={question.id}><p className="eyebrow">QUESTION {String(index + 1).padStart(2, '0')}</p><h3 className="card-title">{question.text}</h3>
+        {selectedSet.questions.map((question, index) => <article className="list-card" key={question.id}><p className="eyebrow">메인 질문 {String(index + 1).padStart(2, '0')}</p><h3 className="card-title">{question.text}</h3>
           {question.followUp && <p className="muted">꼬리질문 · {question.followUp}</p>}
-          {(question.intent || question.rubric || question.sampleAnswer) && <details><summary>질문 의도와 평가 참고</summary>{question.intent && <p>{question.intent}</p>}{question.rubric && <p>평가 관점 · {question.rubric}</p>}{question.sampleAnswer && <p>예시 답안 · {question.sampleAnswer}</p>}</details>}
+          {(question.intent || question.rubric || question.sampleAnswer || question.evidence) && <details><summary>교사용 질문 의도와 평가 참고</summary>{question.intent && <p>{question.intent}</p>}{question.evidence && <p>활동 근거 · {question.evidence}</p>}{question.rubric && <p>평가 관점 · {question.rubric}</p>}{question.sampleAnswer && <p>예시 답안 · {question.sampleAnswer}</p>}</details>}
           <div className="grid-2"><label className="field">질문 {index + 1} 학생 답변<textarea rows={5} maxLength={10000} value={draft.answers[question.id] || ''} onChange={(event) => update('answers', { ...draft.answers, [question.id]: event.target.value })} placeholder="학생이 설명한 내용과 구체적인 사례를 기록해 주세요." /></label>
             <label className="field">질문 {index + 1} 교사 피드백<textarea rows={5} maxLength={10000} value={draft.feedback[question.id] || ''} onChange={(event) => update('feedback', { ...draft.feedback, [question.id]: event.target.value })} placeholder="잘한 점과 다음 답변에서 보완할 점을 남겨 주세요." /></label></div>
         </article>)}
       </section>}
       <div className="form-grid"><label className="field">종합 강점<textarea rows={3} maxLength={5000} value={draft.strengths} onChange={(event) => update('strengths', event.target.value)} /></label><label className="field">보완할 점<textarea rows={3} maxLength={5000} value={draft.improvements} onChange={(event) => update('improvements', event.target.value)} /></label><label className="field">다음 연습 과제<textarea rows={3} maxLength={5000} value={draft.nextTask} onChange={(event) => update('nextTask', event.target.value)} /></label></div>
       <p className="muted">답변과 교사 피드백은 AI에 전송하지 않아요. 아래 저장 버튼을 누르면 이 브라우저에 보관돼요.</p>
-      <div className="toolbar"><button className="btn primary" type="submit" disabled={!selectedSet}>모의면접 저장</button><button className="btn ghost" type="button" onClick={() => setDraft(null)}>취소</button></div>
+      <div className="toolbar"><button className="btn primary" type="submit" disabled={!selectedSet || !draft.studentId}>모의면접 저장</button><button className="btn ghost" type="button" onClick={() => setDraft(null)}>취소</button></div>
     </form></section>}
     <div className="panel toolbar"><label className="field">연습 학생 필터<select value={filterStudent} onChange={(event) => setFilterStudent(event.target.value)}><option value="">전체 학생</option>{data.students.map((student) => <option value={student.id} key={student.id}>{student.name}</option>)}</select></label><label className="field">연습 상태 필터<select value={filterStatus} onChange={(event) => setFilterStatus(event.target.value)}><option value="">전체 상태</option><option>준비</option><option>완료</option></select></label><span className="muted">{records.length}개의 연습 기록</span></div>
     {records.length ? records.map((item) => { const set = data.questionSets.find((entry) => entry.id === item.questionSetId); const answerCount = Object.values(item.answers).filter((answer) => answer.trim()).length; return <article className="list-card" key={item.id}><div className="toolbar"><div><p className="eyebrow">{applicationName(item.applicationId)}</p><h2 className="card-title">{studentName(item.studentId)}의 모의면접</h2></div><span className={`badge ${item.status === '완료' ? 'success' : ''}`}>{item.status}</span></div>

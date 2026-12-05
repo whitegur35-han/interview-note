@@ -23,14 +23,14 @@
     },
     {
       "id": "improvement-2",
-      "status": "pending",
-      "title": "질문 생성과 전송 확인",
-      "before": "",
-      "after": "",
-      "reason": "",
-      "prompt": "",
-      "promptAuthor": "",
-      "commit": ""
+      "status": "complete",
+      "title": "PDF 참고자료 선택과 질문별 출처 확인",
+      "before": "docs/evidence/reference-before.png",
+      "after": "docs/evidence/reference-after.png",
+      "reason": "수동 입력만 있던 화면에 대학·계열·유형별 104개 요약 선택과 전송 확인·파일명·PDF 페이지 표시를 추가했다. 결과 화면은 가상 API 응답을 이용한 연결 검사이며 실호출 성공 증거가 아니다.",
+      "prompt": "그럼 넣어둔 PDF 6개를 분석해서 대학·계열·면접 유형별로 정리하고, 질문 생성기가 관련 내용을 실제로 참고하도록 연결해줘. 참고한 파일명과 페이지도 표시되게 해줘.",
+      "promptAuthor": "사용자의 실제 요청",
+      "commit": "1a17e71"
     },
     {
       "id": "improvement-3",

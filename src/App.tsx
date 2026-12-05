@@ -14,6 +14,7 @@ const dateLabel=(value:string)=>new Intl.DateTimeFormat('ko-KR',{month:'long',da
 export default function App(){
  const [page,setPage]=useState<Page>('home'),[demo,setDemo]=useState(false),[data,setData]=useState<AppData>(emptyData),[loading,setLoading]=useState(true);
  const [apiKey,setApiKey]=useState(''),[saveStatus,setSaveStatus]=useState(''),[error,setError]=useState(''),[storageReady,setStorageReady]=useState(false);
+ const [practiceSetId,setPracticeSetId]=useState('');
  const queue=useRef(Promise.resolve());const mode=useRef(demo);
  useEffect(()=>{let active=true;mode.current=demo;setLoading(true);setStorageReady(false);setData(emptyData());setError('');setSaveStatus('');
  void queue.current.then(()=>loadData(demo)).then(d=>{if(active){setData(d);setStorageReady(true);setLoading(false);setSaveStatus('이 브라우저에 저장됩니다');}}).catch(()=>{if(active){setError('브라우저 저장소를 열 수 없습니다. 저장 공간이나 브라우저 설정을 확인하세요.');setLoading(false);}});
@@ -49,8 +50,8 @@ export default function App(){
  <div className="local-note"><ShieldCheck size={20}/><div><strong>이곳의 기록은 이 브라우저에 저장돼요.</strong><p>다른 기기로 옮기거나 브라우저를 정리하기 전, 내 작업 공간에서 백업하세요.</p></div><button className="text-link" onClick={()=>setPage('settings')}>백업하기 <ArrowUpRight size={16}/></button></div>
  </>}
  {page==='schedule'&&<Schedule data={data} onChange={change}/>}
- {page==='generator'&&<Generator data={data} onChange={change} apiKey={apiKey} demo={demo}/>}
- {page==='practice'&&<Practice data={data} onChange={change}/>}
+ {page==='generator'&&<Generator data={data} onChange={change} apiKey={apiKey} demo={demo} onPractice={id=>{setPracticeSetId(id);setPage('practice');}}/>}
+ {page==='practice'&&<Practice data={data} onChange={change} initialQuestionSetId={practiceSetId} onInitialSetConsumed={()=>setPracticeSetId('')}/>}
  {page==='settings'&&<Settings data={data} onRestore={change} onClear={clear} apiKey={apiKey} setApiKey={setApiKey} demo={demo}/>}
  </Suspense>}
  </main><footer className="main-footer no-print"><span>면접노트</span><span>학생의 다음 걸음을 함께 준비합니다.</span></footer></div></div>;

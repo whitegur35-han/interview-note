@@ -1,9 +1,17 @@
 import {describe,expect,it} from 'vitest';
-import {catalogReferences,findCatalogReferences} from './referenceCatalog';
+import {catalogReferences,findCatalogReferences,getRecommendedReferences} from './referenceCatalog';
 import files from '../data/reference-files.json';
 import {parseGenerationRequest} from './ai';
 
 describe('PDF reference catalog',()=>{
+ it('automatically picks a few relevant sources without borrowing another major or university',()=>{
+  const refs=getRecommendedReferences({university:'가천대',department:'환경공학과',type:'학생부'});
+  expect(refs.length).toBeGreaterThan(0);expect(refs.length).toBeLessThanOrEqual(3);
+  expect(refs.every(r=>r.university==='가천대학교'||r.university==='공통')).toBe(true);
+  expect(refs.every(r=>!r.department.includes('간호'))).toBe(true);
+  expect(getRecommendedReferences({university:'',department:'환경공학과',type:'학생부'})).toEqual([]);
+  expect(getRecommendedReferences({university:'없는가상대',department:'환경공학과',type:'학생부'}).every(r=>r.university==='공통')).toBe(true);
+ });
  it('preserves six filenames and valid physical page citations without duplicate ids',()=>{
   expect(new Set(catalogReferences.map(r=>r.fileName)).size).toBe(6);
   expect(new Set(catalogReferences.map(r=>r.id)).size).toBe(catalogReferences.length);

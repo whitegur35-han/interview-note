@@ -21,7 +21,7 @@ test('모의면접 답변·피드백 저장 및 상태 변경',async({page})=>{
 test('가상 질문 생성·편집·실제 AI와 구분·인쇄',async({page})=>{
  await sample(page);await nav(page,'질문 만들기');await page.getByRole('button',{name:'고정 예시 질문 보기'}).click();await expect(page.locator('.print-area')).toBeVisible();await expect(page.locator('.print-area')).toContainText('입력 내용을 분석한 결과가 아닙니다.');
  await page.getByLabel('질문지 제목 수정').fill('가상 환경 질문지');await expect(page.locator('.save-state')).toHaveText('브라우저에 저장됨');
- await page.emulateMedia({media:'print'});await expect(page.getByRole('navigation')).toBeHidden();await expect(page.locator('.print-area')).toBeVisible();await expect(page.locator('.print-only').first()).toBeVisible();
+ await page.emulateMedia({media:'print'});await expect(page.getByRole('navigation')).toBeHidden();await expect(page.locator('.print-area')).toBeVisible();await expect(page.locator('.main-question').first()).toBeVisible();
 });
 test('모바일 모든 메뉴 가로 넘침 없이 사용',async({page})=>{
  await page.setViewportSize({width:390,height:844});await sample(page);
