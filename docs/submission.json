@@ -1,8 +1,8 @@
 {
-  "repositoryUrl": "",
-  "deploymentUrl": "",
-  "repositoryPublicVerified": false,
-  "deploymentVerified": false,
+  "repositoryUrl": "https://github.com/whitegur35-han/interview-note",
+  "deploymentVerified": true,
+  "deploymentUrl": "https://whitegur35-han.github.io/interview-note/",
   "freeApiVerified": false,
-  "notes": "URL과 검증 상태는 실제 배포와 로그아웃 접속 확인 후 갱신합니다."
+  "notes": "2026-12-05 익명 HTTP200 및 배포 E2E6개 통과. 이후 GitHub 직접 Gemini 연결 전환중. 실API는 키 입력 후 검증 필요.",
+  "repositoryPublicVerified": true
 }

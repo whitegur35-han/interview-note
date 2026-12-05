@@ -10,8 +10,38 @@
     ]
   },
   "comparisons": [
-    {"id":"improvement-1","status":"pending","title":"일정의 우선순위와 상태 구분","before":"","after":"","reason":"","prompt":"","promptAuthor":"","commit":""},
-    {"id":"improvement-2","status":"pending","title":"질문 생성과 전송 확인","before":"","after":"","reason":"","prompt":"","promptAuthor":"","commit":""},
-    {"id":"improvement-3","status":"pending","title":"모바일과 오류 상태","before":"","after":"","reason":"","prompt":"","promptAuthor":"","commit":""}
+    {
+      "id": "improvement-1",
+      "status": "complete",
+      "title": "정보 우선순위와 화면 구성",
+      "before": "docs/evidence/baseline-dashboard.png",
+      "after": "docs/evidence/dashboard.png",
+      "reason": "기본 목록을 날짜 타일·상태 배지·요약 카드로 정리하고 다음 면접과 연습을 먼저 확인하도록 구성했다. 사용자 승인 계획을 따른 에이전트 개선이며 실제 사용자 평가를 받은 것으로 표시하지 않는다.",
+      "prompt": "대시보드에 다가오는 면접, 예정된 모의면접, 준비 상태를 보여준다.",
+      "promptAuthor": "사용자의 구현 요청 중 발췌",
+      "commit": "4ab1034"
+    },
+    {
+      "id": "improvement-2",
+      "status": "pending",
+      "title": "질문 생성과 전송 확인",
+      "before": "",
+      "after": "",
+      "reason": "",
+      "prompt": "",
+      "promptAuthor": "",
+      "commit": ""
+    },
+    {
+      "id": "improvement-3",
+      "status": "pending",
+      "title": "모바일과 오류 상태",
+      "before": "",
+      "after": "",
+      "reason": "",
+      "prompt": "",
+      "promptAuthor": "",
+      "commit": ""
+    }
   ]
 }

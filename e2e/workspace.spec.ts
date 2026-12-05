@@ -1,8 +1,8 @@
 import {test,expect} from '@playwright/test';
 async function nav(page:any,label:string){await page.getByRole('navigation').getByRole('button',{name:label,exact:true}).click();}
-async function sample(page:any){await page.goto('/');await page.getByRole('button',{name:'가상 자료 체험',exact:true}).click();await expect(page.getByText('가상 자료 체험 중',{exact:true})).toBeVisible();}
+async function sample(page:any){await page.goto('./');await page.getByRole('button',{name:'가상 자료 체험',exact:true}).click();await expect(page.getByText('가상 자료 체험 중',{exact:true})).toBeVisible();}
 test('개인 기록 저장·새로고침과 체험 공간 분리',async({page})=>{
- await page.goto('/');await nav(page,'면접 일정');await page.getByRole('button',{name:'+ 학생 등록',exact:true}).click();await page.getByLabel('학생 이름 / 별칭').fill('가상 테스트학생');await page.getByLabel('학생 번호',{exact:true}).fill('30101');await page.getByRole('button',{name:'학생 저장',exact:true}).click();await expect(page.locator('.save-state')).toHaveText('브라우저에 저장됨');
+ await page.goto('./');await nav(page,'면접 일정');await page.getByRole('button',{name:'+ 학생 등록',exact:true}).click();await page.getByLabel('학생 이름 / 별칭').fill('가상 테스트학생');await page.getByLabel('학생 번호',{exact:true}).fill('30101');await page.getByRole('button',{name:'학생 저장',exact:true}).click();await expect(page.locator('.save-state')).toHaveText('브라우저에 저장됨');
  await page.reload();await nav(page,'면접 일정');await page.getByText('학생 관리',{exact:false}).first().click();await expect(page.locator('.student-list strong').filter({hasText:'가상 테스트학생'})).toBeVisible();
  await page.getByRole('button',{name:'가상 자료 체험',exact:true}).click();await expect(page.locator('.student-list strong').filter({hasText:'가상 테스트학생'})).toHaveCount(0);
  await page.getByRole('button',{name:'내 기록으로 돌아가기',exact:true}).click();await nav(page,'면접 일정');await page.locator('summary').first().click();await expect(page.locator('.student-list strong').filter({hasText:'가상 테스트학생'})).toBeVisible();
@@ -32,6 +32,3 @@ test('모바일 모든 메뉴 가로 넘침 없이 사용',async({page})=>{
 test('전체 삭제는 선택 공간만 삭제하며 새로고침에도 유지',async({page})=>{
  await sample(page);await nav(page,'내 작업 공간');await page.getByLabel('확인 문구 ‘삭제’ 입력').fill('삭제');await page.getByRole('button',{name:'현재 기록 전체 삭제'}).click();await expect(page.locator('.save-state')).toHaveText('기록이 삭제되었습니다');await nav(page,'한눈에 보기');await expect(page.getByRole('heading',{name:'첫 면접 일정을 등록해 보세요'})).toBeVisible();
 });
-
-
-

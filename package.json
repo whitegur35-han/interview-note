@@ -32,8 +32,7 @@
     "ffmpeg-static": "^5.2.0",
     "typescript": "~5.9.3",
     "vite": "^7.2.0",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.0.0"
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "rollup": "npm:@rollup/wasm-node@4.59.0"

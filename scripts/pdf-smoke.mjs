@@ -1,5 +1,5 @@
 // Local-only smoke test: generates a fictional scanned PDF and checks browser OCR.
-// Run after `npm run dev`: node worker/pdf-smoke.mjs
+// Run after `npm run dev`: node scripts/pdf-smoke.mjs (set APP_URL if the port differs).
 import { chromium } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 
@@ -24,10 +24,10 @@ try {
   const textPdf = await maker.pdf({format: 'A4'});
   await maker.setContent(`<html><body style="margin:0"><section style="break-after:page;height:500px;font:24px sans-serif"><h1>Fictional mixed PDF</h1><p>Energy usage measurement and teamwork discussion.</p></section><img src="${dataUrl}" style="width:900px;height:550px;display:block"/></body></html>`);
   const mixedPdf = await maker.pdf({width: '900px', height: '550px', printBackground: true, margin: {top: 0, bottom: 0, left: 0, right: 0}});
-  await mkdir('.wrangler/ocr-smoke', {recursive: true});
-  await writeFile('.wrangler/ocr-smoke/fictional-scan.pdf', scan);
-  await writeFile('.wrangler/ocr-smoke/fictional-text.pdf', textPdf);
-  await writeFile('.wrangler/ocr-smoke/fictional-mixed.pdf', mixedPdf);
+  await mkdir('test-results/ocr-smoke', {recursive: true});
+  await writeFile('test-results/ocr-smoke/fictional-scan.pdf', scan);
+  await writeFile('test-results/ocr-smoke/fictional-text.pdf', textPdf);
+  await writeFile('test-results/ocr-smoke/fictional-mixed.pdf', mixedPdf);
   await maker.close();
   const page = await browser.newPage();
   const outbound = [];
@@ -67,7 +67,7 @@ try {
   const result = {normal, scan: scanResult, mixed: mixedResult, cancelled, damaged, externalOrNonGetRequests: unexpected, totalAssetRequests: outbound.length,
     assertions: {textRead: normal.text.includes('Energy usage'), koreanOcr: scanResult.text.replace(/\s/g, '').includes('에너지') && scanResult.text.replace(/\s/g, '').includes('토론'), englishOcr: scanResult.text.includes('INTERVIEW'), mixedRead: mixedResult.text.includes('Fictional mixed PDF') && mixedResult.text.includes('[2쪽]') && mixedResult.text.includes('에너지'), noUpload: unexpected.length === 0, cancellation: cancelled.name === 'AbortError', damagedRejected: damaged.includes('손상')},
     note: 'OCR spacing and character errors remain visible for teacher correction; this test checks recognition flow, not perfect transcription.'};
-  await writeFile('.wrangler/ocr-smoke/result.json', JSON.stringify(result, null, 2));
+  await writeFile('test-results/ocr-smoke/result.json', JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result, null, 2));
   if (Object.values(result.assertions).some(value => !value)) process.exitCode = 1;
 } finally { await browser.close(); }

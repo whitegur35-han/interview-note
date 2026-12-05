@@ -1,0 +1,100 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AI_ENDPOINT, AI_MODEL, createGeminiRequestBody, generateQuestions, parseGeneratedContent, parseGenerationRequest, suspectedPersonalData } from './ai';
+import type { GenerationRequest } from './ai';
+
+const key = 'test_key_for_mock_requests_only_12345';
+const input: GenerationRequest = {type: '학생부', department: '환경공학과', excerpt: '가상 활동으로 교실 에너지 사용량을 비교하고 절전 방안을 토론했다.', references: [], count: 2, confirmedNonPersonal: true};
+const question = {text: '측정 조건을 어떻게 통제했나요?', followUp: '다른 변수는 무엇이 있나요?', intent: '탐구 타당성', evidence: '입력된 가상 활동', sourceIds: [], sampleAnswer: '사용 시간을 함께 기록합니다.', rubric: '변수 통제의 구체성'};
+const envelope = (content: unknown = {passage: '', questions: [question]}, finishReason = 'STOP') => ({candidates: [{finishReason, content: {parts: [{text: JSON.stringify(content)}]}}]});
+afterEach(() => {vi.unstubAllGlobals(); vi.useRealTimers();});
+
+describe('generation input boundary', () => {
+  it('keeps only reviewed fields and drops student names and unknown fields', () => {
+    const parsed = parseGenerationRequest({...input, studentName: '홍길동', apiKey: 'should-not-be-retained', originalPdf: 'bytes'});
+    expect(parsed).toEqual(input); expect(JSON.stringify(parsed)).not.toContain('홍길동');
+  });
+  it('blocks obvious personal identifiers and missing confirmation', () => {
+    expect(suspectedPersonalData('연락처 010-1234-5678')).toBe(true);
+    expect(suspectedPersonalData('성명: 가상학생')).toBe(true);
+    expect(() => parseGenerationRequest({...input, excerpt: '연락처 010-1234-5678'})).toThrow();
+    expect(() => parseGenerationRequest({...input, confirmedNonPersonal: false})).toThrow();
+  });
+  it('requires reference passages and enforces count and size bounds', () => {
+    expect(() => parseGenerationRequest({...input, type: '제시문'})).toThrow('REFERENCE_REQUIRED');
+    expect(() => parseGenerationRequest({...input, count: 9})).toThrow();
+    expect(() => parseGenerationRequest({...input, excerpt: 'a'.repeat(8001)})).toThrow();
+  });
+  it('rejects invented reference IDs and malformed output', () => {
+    expect(() => parseGeneratedContent({passage: '', questions: [{...question, sourceIds: ['invented']}]}, [])).toThrow();
+    expect(() => parseGeneratedContent({passage: '', questions: []}, [])).toThrow();
+    expect(parseGeneratedContent({passage: '', questions: [question]}, []).questions).toHaveLength(1);
+  });
+});
+
+describe('Google browser-direct BYOK', () => {
+  it('uses the fixed Google endpoint, a key header, and the exact preview body', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(envelope()))); vi.stubGlobal('fetch', fetchMock);
+    expect(await generateQuestions(key, input)).toEqual({passage: '', questions: [question]});
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe(`https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent`);
+    expect(url).toBe(AI_ENDPOINT); expect(url).not.toContain(key);
+    expect(options.headers['x-goog-api-key']).toBe(key);
+    expect(JSON.parse(options.body)).toEqual(createGeminiRequestBody(input));
+    expect(options.body).not.toContain(key); expect(options.redirect).toBe('error');
+    expect(options.credentials).toBe('omit'); expect(options.referrerPolicy).toBe('strict-origin-when-cross-origin');
+    expect(options.cache).toBe('no-store');
+  });
+  it('blocks invalid inputs and keys before fetch', async () => {
+    const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock);
+    await expect(generateQuestions('', input)).rejects.toThrow('키');
+    await expect(generateQuestions('bad key', input)).rejects.toThrow('형식');
+    await expect(generateQuestions(key, {...input, excerpt: '성명: 실제학생'})).rejects.toThrow('전송 내용');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it.each([400, 401, 403, 404, 429, 503])('handles HTTP %i without retries, fallback, or provider error leaks', async status => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(`private error ${key}`, {status})); vi.stubGlobal('fetch', fetchMock);
+    let message = '';
+    try {await generateQuestions(key, input);} catch (error) {message = (error as Error).message;}
+    expect(message).not.toContain(key); expect(message).not.toContain('private error'); expect(message.length).toBeGreaterThan(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it('rejects invented sources and truncated model output', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(envelope({passage: '', questions: [{...question, sourceIds: ['fake']}]})))));
+    await expect(generateQuestions(key, input)).rejects.toThrow('응답 형식');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(envelope(undefined, 'MAX_TOKENS')))));
+    await expect(generateQuestions(key, input)).rejects.toThrow('응답 형식');
+  });
+  it('requires a generated passage for passage-type questions', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(envelope()))));
+    const reference = {id: 'ref-1', university: '', department: '', year: '', kind: '기출 제시문', source: '가상 출처', text: '가상 제시문 텍스트'};
+    await expect(generateQuestions(key, {...input, type: '제시문', references: [reference]})).rejects.toThrow('응답 형식');
+  });
+  it('does not send a request when already cancelled', async () => {
+    const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock);
+    const controller = new AbortController(); controller.abort();
+    await expect(generateQuestions(key, input, controller.signal)).rejects.toThrow('취소');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('cancels an in-flight request and limits one concurrent request per tab', async () => {
+    vi.stubGlobal('fetch', vi.fn((_url, options: RequestInit) => new Promise((_resolve, reject) => options.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))));
+    const controller = new AbortController();
+    const first = generateQuestions(key, input, controller.signal);
+    await expect(generateQuestions(key, input)).rejects.toThrow('진행 중');
+    const check = expect(first).rejects.toThrow('취소'); controller.abort(); await check;
+  });
+  it('times out without retrying', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn((_url, options: RequestInit) => new Promise((_resolve, reject) => options.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))));
+    vi.stubGlobal('fetch', fetchMock);
+    const check = expect(generateQuestions(key, input)).rejects.toThrow('시간이 초과');
+    await vi.advanceTimersByTimeAsync(60_001); await check;
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it('caps response body size and reports browser network failures safely', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('a'.repeat(120_001))));
+    await expect(generateQuestions(key, input)).rejects.toThrow('너무 큽니다');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('secret transport details')));
+    await expect(generateQuestions(key, input)).rejects.toThrow('Google API에 연결하지 못했습니다');
+  });
+});

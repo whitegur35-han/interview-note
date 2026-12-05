@@ -2,16 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { FileText, Plus, Printer, ShieldCheck, Sparkles, Upload, X } from 'lucide-react';
 import type { DataProps, InterviewType, Question, QuestionSet, Reference } from '../types';
 import { interviewTypes, uid } from '../types';
-import { AI_MODEL, demoQuestions, generateQuestions, parseGenerationRequest, suspectedPersonalData } from '../lib/ai';
+import { AI_MODEL, createGeminiRequestBody, demoQuestions, generateQuestions, parseGenerationRequest, suspectedPersonalData } from '../lib/ai';
 import type { GeneratedContent, GenerationRequest } from '../lib/ai';
 import { extractPdf } from '../lib/pdf';
 import type { PdfProgress } from '../lib/pdf';
 
-interface Props extends DataProps {apiKey: string; endpoint: string; demo: boolean}
+interface Props extends DataProps {apiKey: string; demo: boolean}
 const newReference = (): Reference => ({id: '', university: '', department: '', year: '', kind: '면접 후기', source: '', text: ''});
 const exampleExcerpt = '가상 활동: 교내 에너지 사용량을 조사하고 교실별 사용 시간과 전력량을 비교했다. 팀원들과 측정 기준을 정하고, 사용 목적에 따른 차이를 고려해 절전 방안을 제안했다.';
 
-export default function Generator({data, onChange, apiKey, endpoint, demo}: Props) {
+export default function Generator({data, onChange, apiKey, demo}: Props) {
   const [type, setType] = useState<InterviewType>('학생부');
   const [studentId, setStudentId] = useState('');
   const [applicationId, setApplicationId] = useState('');
@@ -95,7 +95,7 @@ export default function Generator({data, onChange, apiKey, endpoint, demo}: Prop
     setBusy(true); setError(''); setMessage('');
     const abort = new AbortController(); controller.current = abort;
     try {
-      const generated = await generateQuestions(endpoint, apiKey, preview, abort.signal);
+      const generated = await generateQuestions(apiKey, preview, abort.signal);
       if (!abort.signal.aborted) {addSet(generated, 'ai'); resetPreview();}
     } catch (cause) {setError(cause instanceof Error ? cause.message : '질문 생성에 실패했습니다.');}
     finally {setBusy(false); controller.current = null;}
@@ -171,13 +171,14 @@ export default function Generator({data, onChange, apiKey, endpoint, demo}: Prop
       {demo && <p className="muted">가상 체험 모드에서는 외부 API를 호출하지 않습니다. 실제 생성은 내 기록 모드에서 사용할 수 있습니다.</p>}
       {preview && <div className="transmission-preview">
         <h3>AI 서비스로 보내는 내용 전체</h3>
-        <p className="muted">중계 서버를 거쳐 Google로 전송됩니다. 서비스 제공사의 처리·보관 정책이 적용됩니다. API 키는 이 미리보기에 표시하지 않습니다.</p>
+        <p className="muted">이 브라우저에서 Google API로 직접 전송됩니다. GitHub에는 전송하지 않습니다. 서비스 제공사의 처리·보관 정책이 적용됩니다. 키는 헤더로만 보내며 아래 내용에 표시하지 않습니다.</p>
+        <p className="muted">직접 연결에서는 이 페이지를 실행하는 브라우저가 키를 다룹니다. 공용 PC를 피하고 본인의 제한된 무료 키만 사용하세요.</p>
         <pre tabIndex={0}>{JSON.stringify(preview, null, 2)}</pre>
+        <details><summary>고정 생성 지침을 포함한 요청 본문 전체</summary><pre tabIndex={0}>{JSON.stringify(createGeminiRequestBody(preview), null, 2)}</pre></details>
         <label className="checkbox-field"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e => setConfirmed(e.target.checked)}/> 위 내용 전체가 가상·비개인·비기밀 자료이며, 외부 전송 내용을 확인했습니다.</label>
         <label className="checkbox-field"><input type="checkbox" checked={freeConfirmed} disabled={busy} onChange={e => setFreeConfirmed(e.target.checked)}/> 결제를 활성화하지 않은 무료 프로젝트의 API 키인지 직접 확인했습니다.</label>
         {!apiKey && <p className="muted">설정에서 API 키를 입력한 후 진행하세요.</p>}
-        {!endpoint && <p className="muted">아직 중계 서버가 연결되지 않았습니다. 설정에서 배포된 중계 주소를 입력하세요.</p>}
-        <div className="toolbar"><button className="btn primary" disabled={!confirmed || !freeConfirmed || !apiKey || !endpoint || busy} onClick={() => void requestGeneration()}>{busy ? '질문 생성 중…' : '확인한 내용으로 AI 질문 생성'}</button>{busy ? <button className="btn secondary" onClick={() => controller.current?.abort()}>생성 취소</button> : <button className="btn ghost" onClick={resetPreview}>전송 취소</button>}</div>
+        <div className="toolbar"><button className="btn primary" disabled={!confirmed || !freeConfirmed || !apiKey || busy} onClick={() => void requestGeneration()}>{busy ? '질문 생성 중…' : '확인한 내용으로 AI 질문 생성'}</button>{busy ? <button className="btn secondary" onClick={() => controller.current?.abort()}>생성 취소</button> : <button className="btn ghost" onClick={resetPreview}>전송 취소</button>}</div>
       </div>}
     </section>
     <section className="panel no-print">
