@@ -1,0 +1,77 @@
+import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
+import type { RenderTask } from 'pdfjs-dist';
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { createWorker } from 'tesseract.js';
+
+GlobalWorkerOptions.workerSrc = pdfWorker;
+export interface PdfProgress {page: number; total: number; progress: number; status: string}
+const aborted = () => new DOMException('취소됨', 'AbortError');
+
+/** File bytes and rendered pages stay in memory. Only local bundled engine assets are fetched. */
+export async function extractPdf(file: File, onProgress: (progress: PdfProgress) => void, signal: AbortSignal): Promise<string> {
+  if (file.size > 25 * 1024 * 1024) throw new Error('PDF는 25MB 이하로 나누어 불러와 주세요.');
+  if (!file.name.toLowerCase().endsWith('.pdf')) throw new Error('PDF 파일만 읽을 수 있습니다.');
+  if (signal.aborted) throw aborted();
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const task = getDocument({data: bytes, useSystemFonts: true});
+  let worker: Awaited<ReturnType<typeof createWorker>> | undefined;
+  let renderTask: RenderTask | undefined;
+  // A cancellation destroys PDF processing and the OCR worker; there is no file upload.
+  const cancel = () => { renderTask?.cancel(); void task.destroy(); if (worker) void worker.terminate(); };
+  signal.addEventListener('abort', cancel, {once: true});
+  let currentPage = 0;
+  let pageCount = 0;
+  try {
+    const pdf = await task.promise;
+    pageCount = pdf.numPages;
+    if (pageCount > 40) throw new Error('한 번에 40쪽까지 읽을 수 있습니다. PDF를 나누어 주세요.');
+    const parts: string[] = [];
+    for (let index = 1; index <= pdf.numPages; index++) {
+      if (signal.aborted) throw aborted();
+      currentPage = index;
+      onProgress({page: index, total: pageCount, progress: 0, status: '페이지 읽는 중'});
+      const page = await pdf.getPage(index);
+      const content = await page.getTextContent();
+      let text = content.items.map(item => 'str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : '').join('').trim();
+      if (text.replace(/\s/g, '').length < 20) {
+        if (!worker) {
+          const base = new URL(import.meta.env.BASE_URL, window.location.href).href;
+          worker = await createWorker('kor+eng', 1, {
+            workerPath: `${base}ocr/worker.min.js`, corePath: `${base}ocr/core`, langPath: `${base}ocr/lang`,
+            cacheMethod: 'none', workerBlobURL: false,
+            logger: progress => onProgress({page: currentPage, total: pageCount, progress: progress.progress || 0, status: progress.status === 'recognizing text' ? '한국어·영어 글자 인식 중' : 'OCR 엔진 준비 중'}),
+          });
+        }
+        if (signal.aborted) throw aborted();
+        const viewport = page.getViewport({scale: 1.8});
+        const scale = Math.min(1.8, 2200 / Math.max(viewport.width / 1.8, viewport.height / 1.8));
+        const limited = page.getViewport({scale});
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.ceil(limited.width); canvas.height = Math.ceil(limited.height);
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('이 브라우저에서 PDF 이미지를 처리할 수 없습니다.');
+        renderTask = page.render({canvasContext: context, canvas, viewport: limited});
+        await renderTask.promise;
+        renderTask = undefined;
+        const result = await worker.recognize(canvas);
+        text = result.data.text.trim();
+        canvas.width = 0; canvas.height = 0;
+      }
+      if (signal.aborted) throw aborted();
+      parts.push(`[${index}쪽]\n${text || '(글자를 인식하지 못했습니다. 직접 입력해 주세요.)'}`);
+      onProgress({page: index, total: pageCount, progress: 1, status: '페이지 완료'});
+      page.cleanup();
+    }
+    return parts.join('\n\n');
+  } catch (error) {
+    if (signal.aborted) throw aborted();
+    if (error instanceof Error && error.name === 'PasswordException') throw new Error('암호가 걸린 PDF입니다. 암호를 해제한 사본을 사용해 주세요.');
+    if (error instanceof Error && error.name === 'InvalidPDFException') throw new Error('손상되었거나 읽을 수 없는 PDF입니다. 다른 사본을 사용해 주세요.');
+    if (error instanceof Error && /40쪽|브라우저/.test(error.message)) throw error;
+    throw new Error('PDF 또는 OCR 엔진을 읽지 못했습니다. 파일 상태와 연결을 확인하거나 텍스트를 직접 입력해 주세요.');
+  } finally {
+    signal.removeEventListener('abort', cancel);
+    if (worker) await worker.terminate().catch(() => undefined);
+    await task.destroy().catch(() => undefined);
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "interview-note-relay",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-05",
+  "workers_dev": true,
+  "observability": { "enabled": false },
+  "vars": {
+    "ALLOWED_ORIGIN": "http://127.0.0.1:5173"
+  }
+  // Keep the account on Workers Free. Set ALLOWED_ORIGIN to the exact Pages origin before deployment.
+  // Do not add a shared API key. No KV, database, cache or request-body logs are used.
+}
