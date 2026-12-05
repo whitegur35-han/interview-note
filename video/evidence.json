@@ -1,7 +1,7 @@
 {
   "title": "면접노트",
   "trailer": {
-    "verifiedForTrailer": true,
+    "verifiedForTrailer": false,
     "screenshots": [
       "docs/evidence/dashboard.png",
       "docs/evidence/schedule.png",
@@ -34,14 +34,14 @@
     },
     {
       "id": "improvement-3",
-      "status": "pending",
-      "title": "모바일과 오류 상태",
-      "before": "",
-      "after": "",
-      "reason": "",
-      "prompt": "",
-      "promptAuthor": "",
-      "commit": ""
+      "status": "complete",
+      "title": "대학·학과 입력과 한 번에 완성되는 질문지",
+      "before": "docs/evidence/reference-after.png",
+      "after": "docs/evidence/simple-question-sheet.png",
+      "reason": "자료 선택·출처 목록을 없애고 대학·학과·본질문 수 입력으로 단순화했다. 전체 질문을 읽는 형태로 표시하고 여러 세트 저장·바로 모의면접·학생용 인쇄를 지원한다. 화면의 생성 응답은 가상 API 검사다.",
+      "prompt": "출처까지 연결하는건 없어도 될 것 같아. 나는 단순하게, 그냥 대학 설정하고 학과 설정하면 그거에 맞춰서 그냥 면접 질문지가 나오면 좋겠는데?",
+      "promptAuthor": "사용자의 실제 후속 요청 (10개 질문·복수세트 요청 전문은 docs/improvement-3.md)",
+      "commit": "f035d04"
     }
   ]
 }
