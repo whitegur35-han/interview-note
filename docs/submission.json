@@ -3,6 +3,6 @@
   "deploymentVerified": true,
   "deploymentUrl": "https://whitegur35-han.github.io/interview-note/",
   "freeApiVerified": false,
-  "notes": "2026-12-05 익명 HTTP200 및 배포 E2E6개 통과. 이후 GitHub 직접 Gemini 연결 전환중. 실API는 키 입력 후 검증 필요.",
+  "notes": "2026-12-05 공개 저장소·Pages 익명 HTTP200. 직접연결 버전 502cde5 배포 성공. 배포 사이트 direct mock8항목·스캔PDF OCR 외부전송0 확인. 실제 Gemini 생성은 무료 키 입력 후 검증 필요.",
   "repositoryPublicVerified": true
 }
