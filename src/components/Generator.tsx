@@ -1,186 +1,126 @@
-import { useEffect, useRef, useState } from 'react';
-import { FileText, Printer, ShieldCheck, Sparkles, Upload, X } from 'lucide-react';
-import type { DataProps, InterviewType, Question, QuestionSet } from '../types';
-import { interviewTypes, uid } from '../types';
-import { AI_MODEL, createGeminiRequestBody, demoQuestions, generateQuestions, parseGenerationRequest, suspectedPersonalData } from '../lib/ai';
-import type { GeneratedContent, GenerationRequest } from '../lib/ai';
-import { extractPdf } from '../lib/pdf';
-import type { PdfProgress } from '../lib/pdf';
-import { catalogReferences, getRecommendedReferences } from '../lib/referenceCatalog';
+import {useEffect,useRef,useState} from 'react';
+import {FileText,ShieldCheck,Upload} from 'lucide-react';
+import type {DataProps,InterviewType,QuestionSet} from '../types';
+import {interviewTypes,uid} from '../types';
+import {createGeminiRequestBody,demoQuestions,generateQuestions,parseGenerationRequest,suspectedPersonalData} from '../lib/ai';
+import type {GeneratedContent,GenerationRequest} from '../lib/ai';
+import {extractPdf} from '../lib/pdf';
+import type {PdfProgress} from '../lib/pdf';
+import {catalogReferences,getPassageReferences} from '../lib/referenceCatalog';
+import {extractActivityCandidates,generateLocalStudentQuestions,sanitizeStudentText} from '../lib/localStudentQuestions';
+import type {ActivityCandidate} from '../lib/localStudentQuestions';
+import QuestionSheet from './QuestionSheet';
 
-interface Props extends DataProps {apiKey: string; demo: boolean; onPractice?: (questionSetId: string) => void}
-const exampleExcerpt = '가상 활동: 교내 에너지 사용량을 조사하고 교실별 사용 시간과 전력량을 비교했다. 팀원들과 측정 기준을 정하고, 사용 목적에 따른 차이를 고려해 절전 방안을 제안했다.';
-
-export default function Generator({data, onChange, apiKey, demo, onPractice}: Props) {
-  const [type, setType] = useState<InterviewType>('학생부');
-  const [studentId, setStudentId] = useState('');
-  const [applicationId, setApplicationId] = useState('');
-  const [department, setDepartment] = useState('');
-  const [university, setUniversity] = useState('');
-  const [title, setTitle] = useState('');
-  const [count, setCount] = useState(10);
-  const [teacherPrint, setTeacherPrint] = useState(false);
-  const [localText, setLocalText] = useState('');
-  const [excerpt, setExcerpt] = useState('');
-  const [progress, setProgress] = useState<PdfProgress | null>(null);
-  const [reading, setReading] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  const [preview, setPreview] = useState<GenerationRequest | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
-  const [freeConfirmed, setFreeConfirmed] = useState(false);
-  const [activeSetId, setActiveSetId] = useState('');
-  const controller = useRef<AbortController | null>(null);
-  const readController = useRef<AbortController | null>(null);
-  const latest = useRef({data, onChange});
-  latest.current = {data, onChange};
-  useEffect(() => () => {controller.current?.abort(); readController.current?.abort();}, []);
-  const activeSet = data.questionSets.find(set => set.id === activeSetId);
-  const applications = data.applications.filter(app => app.studentId === studentId);
-  const currentStudent = data.students.find(student => student.id === studentId);
-  const selectedReferences = getRecommendedReferences({university, department, type});
-  const catalogUniversities = [...new Set(catalogReferences.map(ref => ref.university))].filter(value => value && value !== '공통').sort((a, b) => a.localeCompare(b, 'ko'));
-
-  const resetPreview = () => { setPreview(null); setConfirmed(false); setFreeConfirmed(false); };
-  function selectApplication(id: string) {
-    setApplicationId(id);
-    const app = applications.find(item => item.id === id);
-    if (app) {setDepartment(app.department); setUniversity(app.university);}
-    else setUniversity('');
-    resetPreview();
-  }
-  async function loadPdf(file?: File) {
-    if (!file) return;
-    setError(''); setMessage(''); setReading(true);
-    const abort = new AbortController(); readController.current = abort;
-    try {
-      const text = await extractPdf(file, setProgress, abort.signal);
-      if (!abort.signal.aborted) {setLocalText(text); setMessage('기기 안에서 읽었습니다. 인식 내용을 확인하고 수정해 주세요. AI로 전송하지 않았습니다.');}
-    } catch (cause) { setError(cause instanceof Error && cause.name === 'AbortError' ? 'PDF 읽기를 취소했습니다.' : cause instanceof Error ? cause.message : 'PDF 읽기에 실패했습니다.'); }
-    finally { setReading(false); setProgress(null); readController.current = null; }
-  }
-  function preparePreview() {
-    setError(''); setMessage('');
-    try {
-      if (!university.trim()) {setError('면접을 준비할 대학을 입력해 주세요.'); return;}
-      const payload = parseGenerationRequest({type, university: university.trim(), department: department.trim(), excerpt: excerpt.trim(), count, references: selectedReferences, confirmedNonPersonal: true});
-      const text = JSON.stringify(payload);
-      if (suspectedPersonalData(text) || data.students.some(student => student.name.trim().length >= 2 && text.includes(student.name.trim()))) {
-        throw new Error('PERSONAL_DATA');
-      }
-      setPreview(payload); setConfirmed(false); setFreeConfirmed(false);
-    } catch (cause) {
-      const code = cause instanceof Error ? cause.message : '';
-      setError(code === 'PERSONAL_DATA' ? '학생 이름이나 개인정보로 보이는 내용이 있습니다. 무료 API에 실제 학생 자료를 보내지 마세요. 가상·비개인 자료로 다시 작성해 주세요.' : code === 'TOO_LARGE' ? '전송 내용은 40KB 이하여야 합니다. 추가 입력한 내용을 줄여 주세요.' : '대학·학과를 확인해 주세요. 추가 발췌문은 8,000자 이하여야 합니다.');
-    }
-  }
-  function addSet(content: GeneratedContent, mode: 'demo' | 'ai') {
-    const current = latest.current;
-    const set: QuestionSet = {id: uid(), studentId, applicationId, title: title.trim() || `${university} ${department} ${type} 질문지`.trim(), type, createdAt: new Date().toISOString(), mode, passage: content.passage, questions: content.questions.map(question => ({...question, id: uid()})), sources: mode === 'ai' && preview ? preview.references.map(ref => ({...ref})) : []};
-    current.onChange({...current.data, questionSets: [set, ...current.data.questionSets]});
-    setActiveSetId(set.id); setMessage(mode === 'demo' ? '고정된 가상 예시를 불러왔습니다. 입력 자료를 분석한 AI 결과가 아닙니다.' : '질문지를 저장했습니다. 질문과 근거를 검토하고 수정해 주세요.');
-  }
-  async function requestGeneration() {
-    if (!preview || !confirmed || !freeConfirmed || busy) return;
-    setBusy(true); setError(''); setMessage('');
-    const abort = new AbortController(); controller.current = abort;
-    try {
-      const generated = await generateQuestions(apiKey, preview, abort.signal);
-      if (!abort.signal.aborted) {addSet(generated, 'ai'); resetPreview();}
-    } catch (cause) {setError(cause instanceof Error ? cause.message : '질문 생성에 실패했습니다.');}
-    finally {setBusy(false); controller.current = null;}
-  }
-  function editSet(patch: Partial<QuestionSet>) {
-    if (!activeSet) return;
-    onChange({...data, questionSets: data.questionSets.map(set => set.id === activeSet.id ? {...set, ...patch} : set)});
-  }
-  function editQuestion(id: string, patch: Partial<Question>) {
-    if (activeSet) editSet({questions: activeSet.questions.map(question => question.id === id ? {...question, ...patch} : question)});
-  }
-  function deleteSet() {
-    if (!activeSet) return;
-    if (data.practices.some(practice => practice.questionSetId === activeSet.id)) {setError('모의면접에서 사용하는 질문지는 삭제할 수 없습니다. 연결된 모의면접을 먼저 변경해 주세요.'); return;}
-    if (!window.confirm('이 질문지를 삭제할까요?')) return;
-    onChange({...data, questionSets: data.questionSets.filter(set => set.id !== activeSet.id)}); setActiveSetId('');
-  }
-  return <div className="generator-page">
-    <header className="page-heading no-print"><div><p className="eyebrow">QUESTION STUDIO</p><h1>질문 생성기</h1><p className="muted">활동의 맥락을 질문으로, 질문을 다음 연습으로 연결하세요.</p></div><span className="badge"><ShieldCheck size={15}/> 원본은 내 기기에</span></header>
-    {error && <div className="alert error no-print" role="alert">{error}</div>}
-    {message && <div className="alert no-print" role="status">{message}</div>}
-    <section className="panel no-print">
-      <div className="card-title"><h2>대학과 학과를 넣고 질문지 만들기</h2><span className="badge">{demo ? '가상 체험' : '내 브라우저 기록'}</span></div>
-      <fieldset disabled={busy} className="form-grid">
-        <label className="field">대학<input list="catalog-universities" value={university} maxLength={100} placeholder="예: 서울대학교" onChange={event => {setUniversity(event.target.value); resetPreview();}}/><datalist id="catalog-universities">{catalogUniversities.map(value => <option key={value} value={value}/>)}</datalist></label>
-        <label className="field">학과·전공<input value={department} maxLength={100} placeholder="예: 환경공학과" onChange={event => {setDepartment(event.target.value); resetPreview();}}/></label>
-        <label className="field">본질문 수<select value={count} onChange={event => {setCount(Number(event.target.value)); resetPreview();}}>{Array.from({length: 10}, (_, index) => index + 1).map(n => <option key={n} value={n}>{n}개</option>)}</select></label>
-      </fieldset>
-      <details><summary>면접 유형·학생 연결·제목 설정 (선택)</summary><fieldset disabled={busy} className="form-grid">
-        <label className="field">면접 유형<select value={type} onChange={event => {setType(event.target.value as InterviewType); resetPreview();}}>{interviewTypes.map(value => <option key={value}>{value}</option>)}</select></label>
-        <label className="field">학생 연결<select value={studentId} onChange={event => {setStudentId(event.target.value); setApplicationId(''); setUniversity(''); resetPreview();}}><option value="">연결하지 않음</option>{data.students.map(student => <option key={student.id} value={student.id}>{student.number} {student.name}</option>)}</select></label>
-        <label className="field">지원 대학 연결<select value={applicationId} onChange={event => selectApplication(event.target.value)}><option value="">연결하지 않음</option>{applications.map(app => <option key={app.id} value={app.id}>{app.university} · {app.department}</option>)}</select></label>
-        <label className="field">질문지 제목<input value={title} maxLength={100} placeholder={`${type} 면접 연습`} onChange={event => setTitle(event.target.value)}/></label>
-      </fieldset></details>
-      <p className="muted">관련 면접 자료는 자동으로 참고합니다. 학생부를 입력하지 않으면 대학·학과를 바탕으로 일반 예상 질문을 만듭니다.</p>
-      <p className="muted">선택한 수만큼 주질문을 한 번에 만들고 질문지 하나로 저장합니다. 꼬리질문은 주질문 수에 포함하지 않습니다. 새로 만든 질문지는 이전 질문지를 덮어쓰지 않습니다.</p>
-    </section>
-    <details className="panel no-print"><summary>추가 자료 입력 (선택)</summary>
-      <details>
-        <summary>학생부·PDF를 내 기기에서 읽기</summary>
-        <p className="muted">텍스트·스캔 PDF 모두 지원합니다. 원본은 저장하거나 전송하지 않으며, 아래 인식 내용은 이 화면을 떠나면 지워집니다. 최대 25MB·40쪽.</p>
-        <label className="field"><span><Upload size={15}/> PDF 선택</span><input type="file" accept="application/pdf,.pdf" disabled={reading || busy} onChange={event => {void loadPdf(event.target.files?.[0]); event.target.value = '';}}/></label>
-        {reading && <div role="status"><p>{progress ? `${progress.page}/${progress.total}쪽 · ${progress.status}` : 'PDF 준비 중'}</p><progress max={1} value={progress ? (progress.page - 1 + progress.progress) / progress.total : 0}/><button className="btn secondary" onClick={() => readController.current?.abort()}>PDF 읽기 취소</button></div>}
-        <label className="field">로컬 인식 내용 · 외부 전송 안 함<textarea rows={8} value={localText} onChange={event => setLocalText(event.target.value)} placeholder="PDF 인식 결과를 확인하고 잘못 읽힌 글자를 수정하세요. 텍스트를 직접 붙여넣을 수도 있습니다."/></label>
-        <button className="btn ghost" onClick={() => setLocalText('')} disabled={!localText}>인식 내용 지우기</button>
-      </details>
-      <div className="alert"><ShieldCheck size={18}/><div><strong>무료 AI에는 가상·비개인·비기밀 자료만</strong><p>실제 학생부 전문은 보내지 않습니다. 이름만 가려도 개인을 식별할 수 있습니다. 로컬 인식 내용은 아래 칸에 자동으로 복사되지 않습니다.</p></div></div>
-      <label className="field">전송할 활동 발췌문·관심 주제<textarea rows={5} maxLength={8000} value={excerpt} disabled={busy} onChange={event => {setExcerpt(event.target.value); resetPreview();}} placeholder="가상 활동 또는 개인을 식별하지 않는 일반적인 탐구 주제를 직접 작성하세요."/></label>
-      <div className="toolbar"><span className="muted">{excerpt.length.toLocaleString()} / 8,000자</span><button className="btn ghost" disabled={busy} onClick={() => {setExcerpt(exampleExcerpt); if (!department) setDepartment('환경공학과'); resetPreview();}}>가상 발췌문 넣기</button></div>
-    </details>
-    <section className="panel no-print">
-      <h2>질문지 생성</h2>
-      <p className="muted">AI 모델: {AI_MODEL}. 무료 사용량은 계정마다 다르며, 유료 프로젝트의 키에는 요금이 발생할 수 있습니다.</p>
-      <div className="toolbar"><button className="btn primary" disabled={busy || reading || demo} onClick={preparePreview}><ShieldCheck size={17}/> 전송 내용 미리보기</button><button className="btn secondary" disabled={busy} onClick={() => {setError(''); addSet(demoQuestions(type), 'demo');}}><Sparkles size={17}/> 고정 예시 질문 보기 · 2개</button></div>
-      <p className="muted">고정 예시는 선택한 주질문 수와 관계없이 2개입니다. 실제 AI 생성 결과가 아닙니다.</p>
-      {demo && <p className="muted">가상 체험 모드에서는 외부 API를 호출하지 않습니다. 실제 생성은 내 기록 모드에서 사용할 수 있습니다.</p>}
-      {preview && <div className="transmission-preview">
-        <h3>{preview.university} · {preview.department} · 주질문 {preview.count}개</h3>
-        <p>꼬리질문은 각 주질문 아래에 별도로 붙습니다. 한 번에 완성된 질문지로 저장합니다.</p>
-        <p className="muted">이 브라우저에서 Google API로 직접 전송됩니다. GitHub에는 전송하지 않습니다. 서비스 제공사의 처리·보관 정책이 적용됩니다. 키는 헤더로만 보내며 아래 내용에 표시하지 않습니다.</p>
-        <p className="muted">직접 연결에서는 이 페이지를 실행하는 브라우저가 키를 다룹니다. 공용 PC를 피하고 본인의 제한된 무료 키만 사용하세요.</p>
-        <details><summary>외부로 전송하는 내용 전체 확인</summary><p className="muted">대학·학과·선택 입력 내용과 자동으로 참고할 자료 요약이 전달됩니다. 학생 이름·번호·PDF 원본은 포함하지 않습니다.</p><pre tabIndex={0}>{JSON.stringify(preview, null, 2)}</pre><pre tabIndex={0}>{JSON.stringify(createGeminiRequestBody(preview), null, 2)}</pre></details>
-        <label className="checkbox-field"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e => setConfirmed(e.target.checked)}/> 전송 내용이 가상·비개인·비기밀 자료임을 확인했으며, 대학·학과와 자동 참고자료 요약의 외부 전송에 동의합니다.</label>
-        <label className="checkbox-field"><input type="checkbox" checked={freeConfirmed} disabled={busy} onChange={e => setFreeConfirmed(e.target.checked)}/> 결제를 활성화하지 않은 무료 프로젝트의 API 키인지 직접 확인했습니다.</label>
-        {!apiKey && <p className="muted">설정에서 API 키를 입력한 후 진행하세요.</p>}
-        <div className="toolbar"><button className="btn primary" disabled={!confirmed || !freeConfirmed || !apiKey || busy} onClick={() => void requestGeneration()}>{busy ? '질문 생성 중…' : '확인한 내용으로 AI 질문 생성'}</button>{busy ? <button className="btn secondary" onClick={() => controller.current?.abort()}>생성 취소</button> : <button className="btn ghost" onClick={resetPreview}>전송 취소</button>}</div>
-      </div>}
-    </section>
-    <section className="panel no-print">
-      <div className="card-title"><h2>저장한 질문지</h2><span className="badge">{data.questionSets.length}개</span></div>
-      {!data.questionSets.length ? <div className="empty-state"><FileText size={28}/><p>첫 질문지를 만들어 보세요.</p></div> : <label className="field">질문지 선택<select value={activeSetId} onChange={e => setActiveSetId(e.target.value)}><option value="">선택해 주세요</option>{data.questionSets.map(set => <option key={set.id} value={set.id}>{set.title} · 주질문 {set.questions.length}개 · {set.mode === 'demo' ? '고정 예시' : set.mode === 'manual' ? '직접 작성' : 'AI 생성'} · {new Date(set.createdAt).toLocaleString('ko-KR')}</option>)}</select></label>}
-    </section>
-    {activeSet && <section className="panel print-area">
-      <div className="card-title"><div><p className="eyebrow">INTERVIEW QUESTIONS</p><h2>{activeSet.title}</h2><span className="badge">주질문 {activeSet.questions.length}개 · 꼬리질문 별도</span></div><div className="toolbar no-print">{onPractice && <button className="btn primary" onClick={() => onPractice(activeSet.id)}>이 질문지로 모의면접</button>}<button className="btn secondary" onClick={() => window.print()}><Printer size={16}/> 인쇄·PDF</button><button className="btn ghost danger" onClick={deleteSet}><X size={16}/> 삭제</button></div></div>
-      <p className="muted">{data.students.find(student => student.id === activeSet.studentId)?.name || '학생 연결 없음'} · {activeSet.type} · {activeSet.mode === 'demo' ? '고정 가상 예시 — 입력 내용을 분석한 결과가 아닙니다.' : 'AI 생성 — 교사의 검토가 필요합니다.'}</p>
-      <label className="field no-print">질문지 제목 수정<input maxLength={100} value={activeSet.title} onChange={e => editSet({title: e.target.value})}/></label>
-      <label className="checkbox-field no-print"><input type="checkbox" checked={teacherPrint} onChange={e => setTeacherPrint(e.target.checked)}/> 교사용 인쇄: 예시 답안·질문 의도·평가 관점 포함</label>
-      <p className="muted no-print">기본 학생용 인쇄에는 주질문·꼬리질문만 포함합니다. 교사용 내용은 아래에서 별도로 펼칠 수 있습니다.</p>
-      {activeSet.type === '제시문' && <><h3>연습 제시문 · 창작 자료</h3><p className="preserve-lines">{activeSet.passage}</p><details className="no-print"><summary>연습 제시문 수정</summary><label className="field">연습 제시문 · 창작 자료<textarea rows={7} value={activeSet.passage} onChange={e => editSet({passage: e.target.value})}/></label></details></>}
-      {activeSet.questions.map((question, index) => <article className="question-card" key={question.id}>
-        <div className="card-title"><h3>주질문 {String(index + 1).padStart(2, '0')}</h3></div>
-        <p className="preserve-lines main-question">{question.text}</p>
-        {question.followUp && <p className="preserve-lines"><strong>꼬리질문</strong> · {question.followUp}</p>}
-        <details className="no-print"><summary>교사용 해설·평가 관점 보기</summary><p>질문 의도: {question.intent}</p><p>활동 근거: {question.evidence}</p><p className="preserve-lines">예시 답안·답변 방향: {question.sampleAnswer}</p><p>평가 관점: {question.rubric}</p></details>
-        <details className="no-print"><summary>질문 {index + 1} 내용 수정</summary>
-          <label className="field">질문<textarea rows={2} value={question.text} onChange={e => editQuestion(question.id, {text: e.target.value})}/></label>
-          <label className="field">꼬리질문<textarea rows={2} value={question.followUp} onChange={e => editQuestion(question.id, {followUp: e.target.value})}/></label>
-          <div className="grid-2"><label className="field">질문 의도<textarea rows={2} value={question.intent} onChange={e => editQuestion(question.id, {intent: e.target.value})}/></label><label className="field">활동 근거<textarea rows={2} value={question.evidence} onChange={e => editQuestion(question.id, {evidence: e.target.value})}/></label></div>
-          <label className="field">예시 답안·답변 방향<textarea rows={3} value={question.sampleAnswer} onChange={e => editQuestion(question.id, {sampleAnswer: e.target.value})}/></label>
-          <label className="field">평가 관점<textarea rows={2} value={question.rubric} onChange={e => editQuestion(question.id, {rubric: e.target.value})}/></label>
-        </details>
-        {teacherPrint && <div className="print-only"><p>의도: {question.intent}</p><p>근거: {question.evidence}</p><p>답변 방향: {question.sampleAnswer}</p><p>평가 관점: {question.rubric}</p></div>}
-      </article>)}
-    </section>}
-    {!currentStudent && studentId && <p className="alert no-print">연결된 학생이 없습니다. 학생 선택을 다시 확인해 주세요.</p>}
-  </div>;
+interface Props extends DataProps{apiKey:string;demo:boolean;onPractice?:(id:string)=>void}
+export default function Generator({data,onChange,apiKey,demo,onPractice}:Props){
+ const [type,setType]=useState<InterviewType|''>('');
+ const [studentId,setStudentId]=useState('');
+ const [university,setUniversity]=useState('');const [department,setDepartment]=useState('');
+ const [count,setCount]=useState(10);const [activeSetId,setActiveSetId]=useState('');
+ const [error,setError]=useState('');const [message,setMessage]=useState('');
+ const [busy,setBusy]=useState(false);const [reading,setReading]=useState(false);
+ const [localText,setLocalText]=useState('');const [fileName,setFileName]=useState('');
+ const [activities,setActivities]=useState<ActivityCandidate[]>([]);const [localReviewed,setLocalReviewed]=useState(false);
+ const [progress,setProgress]=useState<PdfProgress|null>(null);
+ const [preview,setPreview]=useState<GenerationRequest|null>(null);
+ const [confirmed,setConfirmed]=useState(false);const [freeConfirmed,setFreeConfirmed]=useState(false);
+ const controller=useRef<AbortController|null>(null);const readController=useRef<AbortController|null>(null);
+ const latest=useRef({data,onChange});latest.current={data,onChange};
+ useEffect(()=>()=>{controller.current?.abort();readController.current?.abort();},[]);
+ const currentStudent=data.students.find(s=>s.id===studentId);
+ const activeSet=data.questionSets.find(q=>q.id===activeSetId);
+ const universities=[...new Set(catalogReferences.map(r=>r.university))].filter(v=>v!=='공통').sort((a,b)=>a.localeCompare(b,'ko'));
+ const passageReferences=type==='제시문'?getPassageReferences({university,department}):[];
+ function resetPreview(){setPreview(null);setConfirmed(false);setFreeConfirmed(false);setError('');}
+ function clearLocal(){readController.current?.abort();readController.current=null;setReading(false);setProgress(null);setLocalText('');setFileName('');setActivities([]);setLocalReviewed(false);setMessage('');resetPreview();}
+ function changeType(value:InterviewType|''){clearLocal();setType(value);}
+ function changeStudent(id:string){clearLocal();setStudentId(id);}
+ async function loadPdf(file?:File){
+  if(!file)return;clearLocal();const abort=new AbortController();readController.current=abort;setReading(true);
+  try{
+   const text=await extractPdf(file,p=>{if(readController.current===abort&&!abort.signal.aborted)setProgress(p);},abort.signal);
+   if(readController.current!==abort||abort.signal.aborted)return;
+   const safeText=sanitizeStudentText(text,data.students.map(s=>s.name));
+   setFileName('학생부 PDF');setLocalText(safeText);setActivities(extractActivityCandidates(safeText));
+   setMessage('학생부를 기기 안에서 읽었습니다. 사용할 활동 내용을 확인해 주세요.');
+  }catch(cause){if(readController.current===abort&&!abort.signal.aborted)setError(cause instanceof Error?cause.message:'PDF를 읽지 못했습니다.');}
+  finally{if(readController.current===abort){readController.current=null;setReading(false);setProgress(null);}}
+ }
+ function validateBasics(){
+  if(!type){setError('면접 유형을 선택해 주세요.');return false;}
+  if(!currentStudent){setError('대상 학생을 선택해 주세요.');return false;}
+  if(!university.trim()||!department.trim()){setError('대학과 학과를 입력해 주세요.');return false;}
+  return true;
+ }
+ function addSet(content:GeneratedContent,mode:QuestionSet['mode']){
+  if(!type||!currentStudent)return;
+  const set:QuestionSet={id:uid(),studentId,applicationId:'',title:`${university.trim()} ${department.trim()} ${type} 질문지`.slice(0,100),type,createdAt:new Date().toISOString(),mode,passage:content.passage,questions:content.questions.map(q=>({...q,id:uid()})),sources:mode==='ai'&&preview?preview.references.map(r=>({...r})):[]};
+  const current=latest.current;current.onChange({...current.data,questionSets:[set,...current.data.questionSets]});
+  resetPreview();setActiveSetId(set.id);setMessage('');
+ }
+ function createLocal(){
+  setError('');if(!validateBasics())return;
+  if(!fileName){setError('대상 학생의 학생부 PDF를 먼저 업로드해 주세요.');return;}
+  if(!localReviewed){setError('사용할 활동 내용을 확인한 뒤 확인란을 선택해 주세요.');return;}
+  try{addSet(generateLocalStudentQuestions(activities.filter(a=>a.selected).map(a=>sanitizeStudentText(a.text,data.students.map(s=>s.name))),count,department),'local');}
+  catch(cause){setError(cause instanceof Error?cause.message:'활동 내용을 확인해 주세요.');}
+ }
+ function preparePreview(){
+  setError('');setMessage('');if(!validateBasics()||type==='학생부')return;
+  if(type==='제시문'&&!passageReferences.length){setError('이 대학·학과에 맞는 기출 분석 자료가 아직 없습니다. 다른 대학의 자료로 대신 생성하지 않습니다. 대학·학과를 확인해 주세요.');return;}
+  try{
+   const payload=parseGenerationRequest({type,university:university.trim(),department:department.trim(),excerpt:'',references:type==='제시문'?passageReferences:[],count,confirmedNonPersonal:true});
+   const serialized=JSON.stringify(payload);
+   if(suspectedPersonalData(serialized)||data.students.some(s=>s.name.trim().length>=2&&serialized.includes(s.name.trim())))throw Error('PERSONAL_DATA');
+   setPreview(payload);setConfirmed(false);setFreeConfirmed(false);
+  }catch{setError('대학·학과 입력에 개인정보가 없는지 확인해 주세요. 학생 이름과 활동 내용은 AI로 보내지 않습니다.');}
+ }
+ async function requestGeneration(){
+  if(!preview||!confirmed||!freeConfirmed||busy||demo)return;
+  setBusy(true);setError('');const abort=new AbortController();controller.current=abort;
+  try{const content=await generateQuestions(apiKey,preview,abort.signal);if(!abort.signal.aborted)addSet(content,'ai');}
+  catch(cause){setError(cause instanceof Error?cause.message:'질문 생성에 실패했습니다.');}
+  finally{setBusy(false);controller.current=null;}
+ }
+ function openSet(id:string){resetPreview();setActiveSetId(id);}
+ function deleteSet(){
+  if(!activeSet)return;
+  if(data.practices.some(p=>p.questionSetId===activeSet.id)){setError('모의면접에서 사용하는 질문지는 삭제할 수 없습니다.');return;}
+  if(!window.confirm('이 질문지를 삭제할까요?'))return;
+  onChange({...data,questionSets:data.questionSets.filter(q=>q.id!==activeSet.id)});setActiveSetId('');
+ }
+ if(activeSet)return <>{error&&<div className="alert error no-print" role="alert">{error}</div>}<QuestionSheet set={activeSet} studentName={data.students.find(s=>s.id===activeSet.studentId)?.name||''} onBack={()=>{setActiveSetId('');setError('');}} onUpdate={patch=>onChange({...data,questionSets:data.questionSets.map(q=>q.id===activeSet.id?{...q,...patch}:q)})} onDelete={deleteSet} onPractice={onPractice}/></>;
+ return <div className="generator-page">
+  <header className="page-heading"><div><p className="eyebrow">QUESTION STUDIO</p><h1>질문 생성기</h1><p className="muted">유형과 학생을 선택하면 필요한 단계만 보여드려요.</p></div><span className="badge"><ShieldCheck size={15}/> 학생 기록은 내 기기에</span></header>
+  {error&&<div className="alert error" role="alert">{error}</div>}{message&&<p className="alert" role="status">{message}</p>}
+  <section className="panel" aria-label="질문지 기본 설정"><h2>어떤 면접을 준비하나요?</h2>
+   <fieldset className="form-grid" disabled={busy}>
+    <label className="field">면접 유형<select required value={type} onChange={e=>changeType(e.target.value as InterviewType|'')}><option value="">유형 선택</option>{interviewTypes.map(t=><option key={t}>{t}</option>)}</select></label>
+    <label className="field">대상 학생<select required value={studentId} onChange={e=>changeStudent(e.target.value)}><option value="">학생 선택</option>{data.students.map(s=><option key={s.id} value={s.id}>{s.number} {s.name}</option>)}</select></label>
+    <label className="field">대학<input required list="generator-universities" maxLength={100} value={university} onChange={e=>{setUniversity(e.target.value);resetPreview();}} placeholder="예: 고려대학교"/><datalist id="generator-universities">{universities.map(v=><option key={v} value={v}/>)}</datalist></label>
+    <label className="field">학과·전공<input required maxLength={100} value={department} onChange={e=>{setDepartment(e.target.value);resetPreview();}} placeholder="예: 경영학과"/></label>
+    <label className="field">본질문 수<select value={count} onChange={e=>{setCount(Number(e.target.value));resetPreview();}}>{Array.from({length:10},(_,i)=>i+1).map(n=><option key={n} value={n}>{n}개</option>)}</select></label>
+   </fieldset>
+   {!data.students.length&&<p className="alert">면접 일정의 학생 관리에서 학생을 먼저 등록해 주세요.</p>}
+   <p className="muted">본질문과 별도 꼬리질문을 한 세트로 저장합니다. 대상 학생은 기기 안에서만 연결합니다.</p>
+  </section>
+  {type==='학생부'&&<section className="panel" aria-label="학생부 로컬 질문 생성"><h2>학생부에서 질문 만들기</h2><p className="muted">PDF를 이 기기에서 읽고 선택한 활동에 맞춘 질문 초안을 만듭니다. 외부 AI 전송과 API 키가 필요 없습니다.</p>
+   <label className="field"><span><Upload size={16}/> 학생부 PDF 업로드</span><input type="file" accept=".pdf,application/pdf" disabled={busy||reading||!currentStudent} onChange={e=>{void loadPdf(e.target.files?.[0]);e.target.value='';}}/></label>
+   {!currentStudent&&<p className="muted">대상 학생을 먼저 선택해 주세요.</p>}
+   {reading&&<div role="status"><p>{progress?`${progress.page}/${progress.total}쪽 · ${progress.status}`:'학생부 읽는 중…'}</p><progress max={1} value={progress?(progress.page-1+progress.progress)/progress.total:0}/><button className="btn secondary" onClick={()=>{clearLocal();setMessage('학생부 읽기를 취소했습니다.');}}>PDF 읽기 취소</button></div>}
+   {!!fileName&&<><p className="muted">읽은 파일: {fileName} · 원본은 저장하지 않습니다.</p><details><summary>인식된 전체 내용 확인·수정</summary><label className="field">학생부 인식 내용<textarea rows={8} value={localText} onChange={e=>{setLocalText(e.target.value);setLocalReviewed(false);setActivities([]);}}/></label><button className="btn secondary" onClick={()=>{setActivities(extractActivityCandidates(localText));setLocalReviewed(false);}}>활동 내용 다시 찾기</button></details>
+   <h3>질문에 사용할 활동</h3><p className="muted">활동 내용을 확인·수정하고 사용할 항목만 선택하세요. 선택한 짧은 근거와 질문만 이 브라우저에 저장합니다.</p>
+   {!activities.length&&<p className="alert">읽을 수 있는 활동 문장을 찾지 못했습니다. 인식 내용을 확인·수정한 뒤 활동 내용을 다시 찾아 주세요.</p>}
+   {activities.map((a,i)=><article className="list-card" key={a.id}><label className="checkbox-field"><input type="checkbox" checked={a.selected} onChange={e=>{setActivities(items=>items.map(v=>v.id===a.id?{...v,selected:e.target.checked}:v));setLocalReviewed(false);}}/> 활동 {i+1} 사용</label><label className="field">활동 {i+1} 내용<textarea rows={3} maxLength={600} value={a.text} onChange={e=>{setActivities(items=>items.map(v=>v.id===a.id?{...v,text:e.target.value}:v));setLocalReviewed(false);}}/></label></article>)}
+   <label className="checkbox-field"><input type="checkbox" checked={localReviewed} onChange={e=>setLocalReviewed(e.target.checked)}/> 선택한 활동이 대상 학생의 기록과 일치함을 확인했습니다.</label></>}
+   <button className="btn primary" disabled={reading||busy} onClick={createLocal}>학생부 질문지 만들기</button><p className="muted">로컬 초안은 활동별 질문 틀을 적용한 결과이며 AI 분석이 아닙니다.</p>
+  </section>}
+  {type==='인적성'&&<section className="panel"><h2>기본 인적성 질문</h2><p>지원동기 · 학업계획 · 졸업 후 진로 · 인상 깊은 활동 · 장단점</p><p className="muted">대학·학과만 AI에 전달합니다. 학생부 업로드는 필요 없습니다.</p></section>}
+  {type==='제시문'&&<section className="panel"><h2>기출을 참고한 새 제시문</h2><p className="muted">해당 대학·계열의 기출 분석 자료를 참고해 AI가 연습용 제시문·질문·예시 답안을 만듭니다. 학생부는 필요 없습니다.</p>{university&&department&&<p className={passageReferences.length?'muted':'alert'}>{passageReferences.length?'해당 대학의 기출 분석 자료가 준비되어 있습니다.':'이 대학·학과에 맞는 기출 분석 자료가 아직 없습니다. 대학·학과를 확인해 주세요.'}</p>}</section>}
+  {type&&type!=='학생부'&&<section className="panel"><h2>질문지 생성</h2><button className="btn primary" disabled={busy||demo} onClick={preparePreview}>AI 생성 준비</button>{demo&&<p className="muted">가상 체험에서는 외부 API를 호출하지 않습니다.</p>}
+   {preview&&<div className="transmission-preview"><h3>{preview.university} · {preview.department} · 본질문 {preview.count}개</h3><details><summary>전송 내용 확인</summary><p>학생 이름·학생부·답변은 보내지 않습니다. 대학·학과{type==='제시문'?'와 비개인 기출 분석 요약':''}만 전송합니다.</p><pre tabIndex={0}>{JSON.stringify(createGeminiRequestBody(preview),null,2)}</pre></details><label className="checkbox-field"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/> 비개인 자료의 외부 전송에 동의합니다.</label><label className="checkbox-field"><input type="checkbox" checked={freeConfirmed} disabled={busy} onChange={e=>setFreeConfirmed(e.target.checked)}/> 결제를 활성화하지 않은 무료 프로젝트의 키인지 확인했습니다.</label>{!apiKey&&<p className="alert">내 작업 공간에서 본인의 무료 Gemini API 키를 입력해 주세요.</p>}<button className="btn primary" disabled={!confirmed||!freeConfirmed||!apiKey||busy} onClick={()=>void requestGeneration()}>{busy?'질문지 생성 중…':'질문지 생성하기'}</button>{busy&&<button className="btn secondary" onClick={()=>controller.current?.abort()}>생성 취소</button>}</div>}
+  </section>}
+  {demo&&<section className="panel"><button className="btn secondary" onClick={()=>{if(validateBasics()&&type)addSet(demoQuestions(type),'demo');}}>고정 예시 질문 보기 · 2개</button><p className="muted">체험용 고정 예시이며 업로드한 학생부를 분석한 결과가 아닙니다.</p></section>}
+  <section className="panel"><div className="card-title"><h2>저장한 질문지</h2><span className="badge">{data.questionSets.length}개</span></div>{!data.questionSets.length?<div className="empty-state"><FileText size={25}/><p>질문지를 만들면 여기에 저장됩니다.</p></div>:<div className="stack">{data.questionSets.map(q=><button className="list-card" key={q.id} onClick={()=>openSet(q.id)}><strong>{q.title}</strong><p className="muted">{data.students.find(s=>s.id===q.studentId)?.name||'학생 연결 없음'} · {q.type} · 본질문 {q.questions.length}개 · {q.mode==='local'?'로컬 초안':q.mode==='demo'?'고정 예시':q.mode==='ai'?'AI 생성':'직접 작성'}</p></button>)}</div>}</section>
+ </div>;
 }

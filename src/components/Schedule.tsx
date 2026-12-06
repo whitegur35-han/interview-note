@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import type { Application, DataProps, InterviewType, Stage, Student } from '../types';
 import { interviewTypes, uid } from '../types';
 import { conflictingApplications, readableDate } from '../lib/schedule';
+import StudentImport from './StudentImport';
 
 const blankStudent = (): Student => ({ id: '', name: '', number: '', note: '' });
 const blankApplication = (studentId = ''): Application => ({
@@ -33,6 +34,7 @@ export default function Schedule({ data, onChange }: DataProps) {
   function saveStudent(event: FormEvent) {
     event.preventDefault();
     if (!studentDraft.name.trim()) { setMessage('학생 이름 또는 별칭을 입력해 주세요.'); return; }
+    if (!studentDraft.id && data.students.length >= 1000) {setMessage('학생은 최대 1,000명까지 등록할 수 있어요.'); return;}
     const saved = { ...studentDraft, id: studentDraft.id || uid(), name: studentDraft.name.trim(), number: studentDraft.number.trim() };
     if (saved.number && data.students.some((student) => student.id !== saved.id && student.number === saved.number)) {
       setMessage('이미 등록된 번호예요. 학생 번호를 확인해 주세요.'); return;
@@ -105,7 +107,8 @@ export default function Schedule({ data, onChange }: DataProps) {
     <div className="page-heading"><div><p className="eyebrow">INTERVIEW SCHEDULE</p><h1>면접 일정</h1><p className="muted">우리 반의 다음 면접, 빠짐없이 준비해요.</p></div><button className="btn primary" disabled={!data.students.length} onClick={() => { setApplication(blankApplication(studentFilter || data.students[0]?.id)); setMessage(''); }}>+ 면접 일정 추가</button></div>
     {message && <p className="alert" role="status">{message}</p>}
     <details className="panel" open={studentForm || !data.students.length}><summary>학생 관리 <span className="badge">{data.students.length}명</span></summary><p className="muted">이름 대신 별칭을 사용해도 좋아요. 이 정보는 브라우저에만 보관돼요.</p>
-      <button className="btn secondary" onClick={() => { setStudentDraft(blankStudent()); setStudentForm(true); }}>+ 학생 등록</button>
+      <StudentImport data={data} onChange={onChange}/>
+      <button className="btn ghost" onClick={() => { setStudentDraft(blankStudent()); setStudentForm(true); }}>+ 학생 등록</button>
       {studentForm && <form className="form-grid" onSubmit={saveStudent}>
         <label className="field">학생 이름 / 별칭<input required maxLength={60} value={studentDraft.name} onChange={(event) => setStudentDraft({ ...studentDraft, name: event.target.value })} placeholder="예: 가상학생 가람" /></label>
         <label className="field">학생 번호<input maxLength={20} value={studentDraft.number} onChange={(event) => setStudentDraft({ ...studentDraft, number: event.target.value })} placeholder="예: 30101" /></label>

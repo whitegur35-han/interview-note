@@ -124,7 +124,7 @@ export default function Practice({ data, onChange, initialQuestionSetId, onIniti
         <label className="field">사용할 질문지<select required value={draft.questionSetId} onChange={(event) => changeQuestionSet(event.target.value)}><option value="">질문지 선택</option>{questionSets.map((set) => <option key={set.id} value={set.id}>{set.title} · {set.type}</option>)}</select><small className="muted">선택한 학생·대학과 연결된 질문지 또는 공통 질문지만 표시해요.</small></label>
       </div>
       {!questionSets.length && <p className="alert">연결할 질문지가 없어요. 질문 생성기에서 해당 학생·대학의 질문지를 먼저 저장해 주세요.</p>}
-      {selectedSet && <section aria-label="질문별 답변과 피드백"><div className="toolbar"><h3>{selectedSet.title}</h3><span className="badge">메인 질문 {selectedSet.questions.length}개</span><span className="badge">꼬리질문 별도</span><span className="badge">{selectedSet.mode === 'demo' ? '가상 예시' : selectedSet.mode === 'ai' ? 'AI 생성' : '직접 작성'}</span></div>
+      {selectedSet && <section aria-label="질문별 답변과 피드백"><div className="toolbar"><h3>{selectedSet.title}</h3><span className="badge">메인 질문 {selectedSet.questions.length}개</span><span className="badge">꼬리질문 별도</span><span className="badge">{selectedSet.mode === 'demo' ? '가상 예시' : selectedSet.mode === 'ai' ? 'AI 생성' : selectedSet.mode === 'local' ? '학생부 로컬 초안' : '직접 작성'}</span></div>
         {selectedSet.passage && <div className="list-card"><h4>연습 제시문 · AI 창작 여부는 질문지에서 확인</h4><p className="preserve-lines">{selectedSet.passage}</p></div>}
         {selectedSet.questions.map((question, index) => <article className="list-card" key={question.id}><p className="eyebrow">메인 질문 {String(index + 1).padStart(2, '0')}</p><h3 className="card-title">{question.text}</h3>
           {question.followUp && <p className="muted">꼬리질문 · {question.followUp}</p>}

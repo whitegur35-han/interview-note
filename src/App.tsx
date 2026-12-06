@@ -30,7 +30,6 @@ export default function App(){
  <aside className="sidebar no-print"><a className="brand" href="#home" onClick={()=>setPage('home')}><span className="brand-icon"><NotebookPen size={24}/></span><span>면접노트<small>INTERVIEW NOTE</small></span></a>
  <div className="workspace-label">TEACHER WORKSPACE</div>
  <nav aria-label="주 메뉴">{pages.map(({id,label,icon:Icon})=><button key={id} className={'nav-item '+(page===id?'active':'')} aria-current={page===id?'page':undefined} onClick={()=>setPage(id)}><Icon size={19}/><span>{label}</span>{page===id&&<ChevronRight size={15}/>}</button>)}</nav>
- <div className="sidebar-note"><div className="tiny-icon"><ShieldCheck size={22}/></div><strong>기록은 선생님 곁에</strong><p>학생 자료는 이 브라우저에.<br/>AI 전송은 확인한 내용만.</p><button onClick={()=>setPage('settings')}>저장과 백업 알아보기 <ArrowUpRight size={14}/></button></div>
  <div className="sidebar-footer"><span className="avatar">T</span><span>선생님의 면접노트<small>로그인 없는 개인 작업 공간</small></span></div>
  </aside>
  <div className="main-shell"><header className="topbar no-print"><div className="breadcrumb">나의 교실 <ChevronRight size={14}/> <strong>{pages.find(p=>p.id===page)?.label}</strong></div><div className="topbar-actions"><span className="save-state"><span className="status-dot"/>{saveStatus}</span><button className="btn secondary compact" disabled={loading} onClick={()=>void switchMode().catch(()=>setError('작업 공간을 전환하지 못했습니다.'))}>{demo?'내 기록으로 돌아가기':'가상 자료 체험'}</button></div></header>

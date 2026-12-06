@@ -1,9 +1,16 @@
 import {describe,expect,it} from 'vitest';
-import {catalogReferences,findCatalogReferences,getRecommendedReferences} from './referenceCatalog';
+import {catalogReferences,findCatalogReferences,getRecommendedReferences,getPassageReferences} from './referenceCatalog';
 import files from '../data/reference-files.json';
 import {parseGenerationRequest} from './ai';
 
 describe('PDF reference catalog',()=>{
+ it('uses substantive same-school passage evidence rather than workbooks or overviews',()=>{
+  expect(getPassageReferences({university:'고려대',department:'경영학과'}).map(r=>r.id)).toEqual(['text-3-073']);
+  expect(getPassageReferences({university:'서울대',department:'역사학과'}).map(r=>r.id)).toEqual(['text-3-074']);
+  expect(getPassageReferences({university:'KAIST',department:'물리학과'})).toEqual([]);
+  expect(getPassageReferences({university:'없는대',department:'경영학과'})).toEqual([]);
+  expect(getPassageReferences({university:'KENTECH',department:'에너지공학과'}).map(r=>r.id)).toEqual(['text-3-083']);
+ });
  it('automatically picks a few relevant sources without borrowing another major or university',()=>{
   const refs=getRecommendedReferences({university:'가천대',department:'환경공학과',type:'학생부'});
   expect(refs.length).toBeGreaterThan(0);expect(refs.length).toBeLessThanOrEqual(3);
@@ -27,7 +34,7 @@ describe('PDF reference catalog',()=>{
    expect(ref.source).toContain('PDF');
    expect(['학생부','제시문','인적성']).toContain(ref.interviewType);
    expect(['인문사회','자연과학','공통']).toContain(ref.field);
-   expect(()=>parseGenerationRequest({type:ref.interviewType,department:ref.department||'가상학과',excerpt:'가상 활동으로 관점을 비교하고 근거를 토론했다.',references:[ref],count:2,confirmedNonPersonal:true})).not.toThrow();
+   if(ref.interviewType==='제시문')expect(()=>parseGenerationRequest({type:'제시문',university:ref.university,department:ref.department||'가상학과',excerpt:'',references:[ref],count:2,confirmedNonPersonal:true})).not.toThrow();
   }
  });
  it('matches university aliases but never substitutes an unrelated university',()=>{

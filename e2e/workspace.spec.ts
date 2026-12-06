@@ -19,7 +19,8 @@ test('모의면접 답변·피드백 저장 및 상태 변경',async({page})=>{
  await page.getByRole('button',{name:'모의면접 저장',exact:true}).click();await expect(page.locator('.save-state')).toHaveText('브라우저에 저장됨');await page.getByRole('button',{name:'답변·피드백 기록'}).click();await expect(page.getByRole('textbox',{name:'질문 1 학생 답변',exact:true})).toHaveValue('같은 시간과 같은 용기로 수질을 비교했습니다.');await expect(page.getByRole('region',{name:'모의면접 기록 편집'}).getByRole('combobox').nth(2)).toHaveValue('완료');
 });
 test('가상 질문 생성·편집·실제 AI와 구분·인쇄',async({page})=>{
- await sample(page);await nav(page,'질문 만들기');await page.getByRole('button',{name:'고정 예시 질문 보기'}).click();await expect(page.locator('.print-area')).toBeVisible();await expect(page.locator('.print-area')).toContainText('입력 내용을 분석한 결과가 아닙니다.');
+ await sample(page);await nav(page,'질문 만들기');await page.getByRole('combobox',{name:'면접 유형',exact:true}).selectOption('인적성');await page.getByRole('combobox',{name:'대상 학생',exact:true}).selectOption({index:1});await page.getByLabel('대학',{exact:true}).fill('가상대학');await page.getByLabel('학과·전공',{exact:true}).fill('환경공학과');await page.getByRole('button',{name:'고정 예시 질문 보기'}).click();await expect(page.locator('.print-area')).toBeVisible();await expect(page.locator('.print-area')).toContainText('입력 내용을 분석한 결과가 아닙니다.');
+ await page.getByText('제목·인쇄 설정',{exact:true}).click();
  await page.getByLabel('질문지 제목 수정').fill('가상 환경 질문지');await expect(page.locator('.save-state')).toHaveText('브라우저에 저장됨');
  await page.emulateMedia({media:'print'});await expect(page.getByRole('navigation')).toBeHidden();await expect(page.locator('.print-area')).toBeVisible();await expect(page.locator('.main-question').first()).toBeVisible();
 });

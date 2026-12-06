@@ -13,7 +13,7 @@ export const dataSchema=z.object({
  students:z.array(z.object({id,name:s,number:s,note:s}).strict()).max(1000),
  applications:z.array(z.object({id,studentId:id,university:s,department:s,admission:s,date:localDate,endTime:time,location:s,types:z.array(z.enum(['학생부','제시문','인적성'])).min(1),stage:z.enum(['미확인','합격','불합격']),note:s}).strict()).max(10000),
  references:z.array(reference).max(1000),
- questionSets:z.array(z.object({id,studentId:s,applicationId:s,title:s,type:z.enum(['학생부','제시문','인적성']),createdAt:s,mode:z.enum(['demo','ai','manual']),passage:s,questions:z.array(question).max(100),sources:z.array(reference).max(5).optional()}).strict()).max(10000),
+ questionSets:z.array(z.object({id,studentId:s,applicationId:s,title:s,type:z.enum(['학생부','제시문','인적성']),createdAt:s,mode:z.enum(['demo','ai','manual','local']),passage:s,questions:z.array(question).max(100),sources:z.array(reference).max(5).optional()}).strict()).max(10000),
  practices:z.array(z.object({id,studentId:id,applicationId:s,questionSetId:s,date:localDate,status:z.enum(['준비','완료']),answers:z.record(z.string(),s),feedback:z.record(z.string(),s),strengths:s,improvements:s,nextTask:s}).strict()).max(10000)
 }).strict();
 export function validateData(value:unknown):AppData {
@@ -47,4 +47,3 @@ const db=()=>openDB('interview-note',1,{upgrade(db){db.createObjectStore('worksp
 export async function loadData(demo:boolean){const conn=await db();try{const value=await conn.get('workspaces',demo?'demo':'personal');return value?validateData(value):emptyData();}finally{conn.close();}}
 export async function saveData(data:AppData,demo:boolean){const valid=validateData(data);const conn=await db();try{await conn.put('workspaces',valid,demo?'demo':'personal');}finally{conn.close();}}
 export async function clearData(demo:boolean){const conn=await db();try{await conn.delete('workspaces',demo?'demo':'personal');}finally{conn.close();}}
-

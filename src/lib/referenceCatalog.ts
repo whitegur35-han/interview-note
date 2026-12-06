@@ -10,6 +10,9 @@ export interface CatalogReference extends Reference {
   pages:number[];
 }
 export const catalogReferences = [...textEntries,...scanEntries] as CatalogReference[];
+// Reviewed question/assessment structures. Admissions overviews and invented workbook
+// exercises are deliberately not counted as historical problem evidence.
+const passageEvidenceIds=new Set(['text-3-073','text-3-074','text-3-076','text-3-078','text-3-083']);
 const aliases:Record<string,string>={KAIST:'한국과학기술원',GIST:'광주과학기술원',UNIST:'울산과학기술원',POSTECH:'포항공과대학교',KENTECH:'한국에너지공과대학교'};
 const normalize = (value:string) => (aliases[value.trim().toUpperCase()]||value).replace(/\s/g,'').replace(/대학교$/,'대').replace(/대학$/,'대');
 
@@ -42,4 +45,15 @@ export function getRecommendedReferences({university,department,type}:{universit
   const score=(ref:CatalogReference)=>Number(ref.university!=='공통')*100+Number(ref.department.includes(major))*40+Number(ref.field===field)*10;
   return score(b)-score(a);
  }).slice(0,3);
+}
+
+export function getPassageReferences({university,department}:{university:string;department:string}):CatalogReference[]{
+ if(!university.trim()||!department.trim())return [];
+ const matches=getRecommendedReferences({university,department,type:'제시문'});
+ // Filter before limiting so practice workbook entries cannot displace evidence.
+ const school=normalize(university);
+ const eligible=catalogReferences.filter(ref=>passageEvidenceIds.has(ref.id)&&normalize(ref.university)===school);
+ return eligible.filter(ref=>ref.field==='공통'||matches.some(candidate=>candidate.field===ref.field||candidate.field==='공통') ||
+  (ref.field==='인문사회'&&/교육|사범|경영|경제|사회|문학|어문|독문|국문|역사|사학|철학|심리|정치|행정|법학|언론|영상|예술|디자인/.test(department)) ||
+  (ref.field==='자연과학'&&/공학|과학|수학|물리|화학|생명|환경|의학|의예|간호|보건|약학|컴퓨터|소프트웨어|인공지능|데이터|전자|기계|건축|항공|해양|반도체/.test(department))).slice(0,3);
 }

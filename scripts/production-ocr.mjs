@@ -10,11 +10,12 @@ try{
  const url=process.env.APP_URL||'http://127.0.0.1:4173/';
  page.on('pageerror',e=>errors.push(e.message));
  page.on('request',r=>{if(r.url().startsWith('http')&&(new URL(r.url()).origin!==new URL(url).origin||r.method()!=='GET'))external.push(r.url());});
- await page.goto(url);await page.getByRole('navigation').getByRole('button',{name:'질문 만들기',exact:true}).click();
- await page.getByText('학생부·PDF를 내 기기에서 읽기',{exact:true}).click();
+ await page.goto(url);await page.getByRole('button',{name:'가상 자료 체험',exact:true}).click();await page.getByRole('navigation').getByRole('button',{name:'질문 만들기',exact:true}).click();
+ await page.getByRole('combobox',{name:'면접 유형',exact:true}).selectOption('학생부');await page.getByRole('combobox',{name:'대상 학생',exact:true}).selectOption({index:1});
  await page.locator('input[type=file]').setInputFiles({name:'fictional-scan.pdf',mimeType:'application/pdf',buffer:pdf});
- await page.getByText('기기 안에서 읽었습니다. 인식 내용을 확인하고 수정해 주세요. AI로 전송하지 않았습니다.',{exact:true}).waitFor({timeout:90000});
- const text=await page.getByRole('textbox',{name:'로컬 인식 내용 · 외부 전송 안 함',exact:true}).inputValue();
+ await page.getByText('학생부를 기기 안에서 읽었습니다. 사용할 활동 내용을 확인해 주세요.',{exact:true}).waitFor({timeout:90000});
+ await page.getByText('인식된 전체 내용 확인·수정',{exact:true}).click();
+ const text=await page.getByRole('textbox',{name:'학생부 인식 내용',exact:true}).inputValue();
  if(!text.includes('INTERVIEW')||!text.includes('에너지'))throw Error('OCR expected words missing');
  if(external.length||errors.length)throw Error(JSON.stringify({external,errors}));
  console.log(JSON.stringify({productionOcr:true,korean:true,english:true,externalRequests:external.length,pageErrors:errors.length}));
