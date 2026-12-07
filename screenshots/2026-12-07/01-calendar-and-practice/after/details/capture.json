@@ -1,0 +1,17 @@
+{
+  "phase": "after",
+  "url": "http://127.0.0.1:4173/",
+  "capturedAt": "2026-12-07T06:57:28.228Z",
+  "fictionalDemo": true,
+  "viewports": [
+    [
+      1440,
+      1050
+    ],
+    [
+      390,
+      844
+    ]
+  ],
+  "note": "Current changed UI."
+}

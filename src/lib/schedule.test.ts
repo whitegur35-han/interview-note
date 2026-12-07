@@ -26,3 +26,29 @@ describe('interview conflict detection', () => {
     ])].sort()).toEqual(['a', 'b']);
   });
 });
+
+import {calendarEvents} from './schedule';
+import {emptyData} from '../types';
+describe('combined classroom calendar',()=>{
+ it('keeps interview, announcement and practice events distinct and sorted',()=>{
+  const data=emptyData();
+  data.applications=[appointment('a','2026-12-08T10:00','',{announcementDate:'2026-12-07T14:00'})];
+  data.practices=[{id:'p',studentId:'student-1',applicationId:'a',questionSetId:'',date:'2026-12-07T09:00',status:'준비',answers:{},feedback:{},strengths:'',improvements:'',nextTask:''}];
+  expect(calendarEvents(data).map(e=>[e.kind,e.recordId,e.date])).toEqual([
+   ['모의면접','p','2026-12-07T09:00'],['발표','a','2026-12-07T14:00'],['면접','a','2026-12-08T10:00']]);
+  expect(calendarEvents(data,{kind:'발표'})).toHaveLength(1);
+ });
+ it('supports legacy or undated applications without fabricating dates',()=>{
+  const data=emptyData();data.applications=[appointment('a','',''),appointment('b','','',{announcementDate:'2026-12-07T14:00'}),appointment('c','2026-12-08T10:00','')];
+  expect(calendarEvents(data).map(e=>e.id)).toEqual(['announcement:b','interview:c']);
+  expect(conflictingApplications(data.applications).size).toBe(0);
+ });
+ it('hides failed application dates by default but preserves practice history, and filters students/types',()=>{
+  const data=emptyData();data.applications=[appointment('a','2026-12-08T10:00','',{stage:'불합격',announcementDate:'2026-12-07T14:00'}),appointment('b','2026-12-08T10:00','',{studentId:'student-2',types:['인적성']})];
+  data.practices=[{id:'p',studentId:'student-1',applicationId:'a',questionSetId:'',date:'2026-12-07T09:00',status:'완료',answers:{},feedback:{},strengths:'',improvements:'',nextTask:''}];
+  expect(calendarEvents(data).map(e=>e.id)).toEqual(['practice:p','interview:b']);
+  expect(calendarEvents(data,{showInactive:true,studentId:'student-1'})).toHaveLength(3);
+  expect(calendarEvents(data,{interviewType:'인적성'}).map(e=>e.id)).toEqual(['interview:b']);
+  expect(calendarEvents(data,{studentId:'missing'})).toHaveLength(0);
+ });
+});

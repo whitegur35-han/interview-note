@@ -16,6 +16,16 @@ function fixture(): AppData {
 }
 
 describe('persisted data validation', () => {
+  it('preserves old records and optional announcement dates and college metadata in storage',async()=>{
+    const old=fixture();expect(validateData(old).applications[0].announcementDate).toBeUndefined();
+    const data=fixture();data.applications[0].announcementDate='2026-12-15T14:00';
+    data.applications[0].date='';data.applications[0].endTime='';
+    data.questionSets[0].university='가상대';data.questionSets[0].department='가상학과';
+    await saveData(data,false);const loaded=await loadData(false);
+    expect(loaded.applications[0].announcementDate).toBe('2026-12-15T14:00');
+    expect(loaded.questionSets[0].department).toBe('가상학과');
+    data.applications[0].announcementDate='2026-02-30T14:00';expect(()=>validateData(data)).toThrow();
+  });
   it('persists explicitly labelled local question drafts without original PDF fields',async()=>{
     const data=fixture();data.questionSets[0].mode='local';
     await saveData(data,false);expect((await loadData(false)).questionSets[0].mode).toBe('local');
