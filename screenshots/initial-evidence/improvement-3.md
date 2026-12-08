@@ -19,9 +19,9 @@
 
 ## 전후 증거
 
-- 이전 화면: `docs/evidence/reference-after.png` (개선 2의 실제 자료 선택·출처 표시 화면)
-- 수정 화면: `docs/evidence/simple-question-sheet.png`
-- 모바일: `docs/evidence/simple-question-mobile.png` (390px, 가로 넘침 없음)
+- 이전 화면: `screenshots/initial-evidence/reference-after.png` (개선 2의 실제 자료 선택·출처 표시 화면)
+- 수정 화면: `screenshots/initial-evidence/simple-question-sheet.png`
+- 모바일: `screenshots/initial-evidence/simple-question-mobile.png` (390px, 가로 넘침 없음)
 
 질문지 화면의 응답은 가상 API를 이용한 동작 검사용이다. 실제 Gemini 호출 성공이나 생성 품질 증거로 표시하지 않는다. 트레일러는 추가 제작하지 않았다.
 

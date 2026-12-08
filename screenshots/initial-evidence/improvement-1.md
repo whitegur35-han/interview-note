@@ -20,8 +20,8 @@
 
 선생님이 가장 먼저 확인할 면접 날짜와 준비 상태를 우선 배치하고 일정·질문·모의면접 화면을 일관되게 탐색하도록 하기 위함이다.
 
-- 이전: `docs/evidence/baseline-dashboard.png`, `baseline-schedule.png`, `baseline-mobile.png`.
-- 이후: `docs/evidence/dashboard.png`, `schedule.png`, `mobile.png`.
+- 이전: `screenshots/initial-evidence/baseline-dashboard.png`, `baseline-schedule.png`, `baseline-mobile.png`.
+- 이후: `screenshots/initial-evidence/dashboard.png`, `schedule.png`, `mobile.png`.
 - 최초 구현 커밋: `de96019`.
 - 이 변경은 개선 **1회**로 기록한다. 서로 다른 화면 캡처를 개선 3회로 중복 계산하지 않는다.
 

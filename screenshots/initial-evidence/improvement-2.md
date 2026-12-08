@@ -10,9 +10,9 @@
 
 변경 전에는 교사가 직접 참고자료를 입력해야 했으며, 폴더에 넣은 PDF가 질문 생성에 연결되지 않았다. 변경 후에는 PDF 6개에서 검토한 요약 104개를 대학·계열·유형별로 찾아 선택한다. 선택 자료, 실제 전송할 내용, 생성 질문의 출처를 각각 확인할 수 있게 했다. 원본 전체를 보내지 않고 검토한 범위만 활용하기 위한 개선이다.
 
-- 변경 전: `docs/evidence/reference-before.png` — 이번 변경 배포 전 공개 사이트에서 촬영.
-- 변경 후: `docs/evidence/reference-after.png` — 실제 로컬 앱에서 참고자료 선택·질문별 출처 표시 확인.
-- 모바일: `docs/evidence/reference-mobile.png` — 390px 폭, 가로 넘침 없음.
+- 변경 전: `screenshots/initial-evidence/reference-before.png` — 이번 변경 배포 전 공개 사이트에서 촬영.
+- 변경 후: `screenshots/initial-evidence/reference-after.png` — 실제 로컬 앱에서 참고자료 선택·질문별 출처 표시 확인.
+- 모바일: `screenshots/initial-evidence/reference-mobile.png` — 390px 폭, 가로 넘침 없음.
 
 변경 후 화면의 생성 결과는 **가상 API 응답을 사용한 연결 검사**이며 실제 Gemini 생성 성공 증거가 아니다. 참고자료 목록과 전송 요약·출처 사본은 실제 구현이다. 무료 API 실호출은 별도 미검증으로 남긴다. 원본 PDF와 OCR 작업물은 제출 저장소 밖에 유지했다.
 
