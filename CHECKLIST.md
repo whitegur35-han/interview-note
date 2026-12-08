@@ -37,6 +37,10 @@
 | 사용자 수정 | 3일차 회차 이동의 의미 | 에이전트가 질문별 페이지 이동까지 추가하려고 구현함 | 사용자 정정에 따라 한 회차의 모든 질문·답변·피드백은 한 페이지 유지, 이전·다음은 다른 회차 기록으로 이동 | “맞아. 한 회차 전체를 한 페이지에”라는 실제 확인 답변 반영 |
 | 사용성·모바일 | 3일차 긴 목록 정리 | 학생·저장 질문지·업로드 미리보기 등이 길게 나열됨 | 목록·활동 후보·미리보기 페이지 분리, 질문지 목록 전용 화면, 작업 공간 메뉴 분리, 저장 전 이동 확인 | 불필요한 스크롤과 입력 유실 방지. screenshots/2026-12-07/01-calendar-and-practice/record.md |
 
+| 기능 | 4일차 학생 등록 | CSV에서 학번·이름 중심으로 등록 | HTML 양식 및 개별 등록에서 학번·이름·대학·학과·발표일·면접일 저장 | 지원 정보와 일정을 한 번에 관리 · [전](screenshots/2026-12-08/01-registration-questions-theme/before/registration.png) / [후](screenshots/2026-12-08/01-registration-questions-theme/after/registration.png) |
+| 기능 | 4일차 질문지 | 인적성·제시문 API, 학생부 로컬 초안 | 기본 인적성·학과 예시는 API 없이 제공하고 학생부 맞춤은 확인한 발췌만 API에 전송. 제시문 신규 생성 제외 | 키 없이도 연습하고 학생부 전송 범위를 직접 확인 · [전](screenshots/2026-12-08/01-registration-questions-theme/before/questions.png) / [후](screenshots/2026-12-08/01-registration-questions-theme/after/questions.png) |
+| 디자인 | 4일차 색감 | 녹색 중심 화면 | 연회색 배경, 청남색·파란색 강조, 호버 및 반투명 표면 | 메뉴 상태와 주요 동작을 구분 · [전](screenshots/2026-12-08/01-registration-questions-theme/before/design.png) / [후](screenshots/2026-12-08/01-registration-questions-theme/after/design.png) |
+
 ## 증거 확인
 
 `node scripts/check-submission.mjs`로 파일·영상·실제 커밋 날짜·증거 자료를 점검합니다. 공개 접속과 외부 AI 실호출, 과제 평가 기준 충족은 별도로 확인해야 합니다. IndexedDB를 사용했다는 사실만으로 서버 DB 가산점을 확정하지 않습니다.

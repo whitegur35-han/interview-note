@@ -3,7 +3,7 @@ import { AI_ENDPOINT, AI_MODEL, createGeminiRequestBody, generateQuestions, pars
 import type { GenerationRequest } from './ai';
 
 const key = 'test_key_for_mock_requests_only_12345';
-const input: GenerationRequest = {type: '인적성', department: '환경공학과', excerpt: '', references: [], count: 1, confirmedNonPersonal: true};
+const input: GenerationRequest = {type: '학생부', department: '환경공학과', excerpt: '가상 활동에서 에너지 사용량을 측정하고 실험 조건을 비교하여 결과를 발표했습니다.', references: [], count: 1, confirmedNonPersonal: true};
 const question = {text: '측정 조건을 어떻게 통제했나요?', followUp: '다른 변수는 무엇이 있나요?', intent: '탐구 타당성', evidence: '입력된 가상 활동', sourceIds: [], sampleAnswer: '사용 시간을 함께 기록합니다.', rubric: '변수 통제의 구체성'};
 const envelope = (content: unknown = {passage: '', questions: [question]}, finishReason = 'STOP') => ({candidates: [{finishReason, content: {parts: [{text: JSON.stringify(content)}]}}]});
 afterEach(() => {vi.unstubAllGlobals(); vi.useRealTimers();});
@@ -19,16 +19,14 @@ describe('generation input boundary', () => {
     expect(() => parseGenerationRequest({...input, excerpt: '연락처 010-1234-5678'})).toThrow();
     expect(() => parseGenerationRequest({...input, confirmedNonPersonal: false})).toThrow();
   });
-  it('allows university and department alone while enforcing count and size bounds', () => {
-    expect(parseGenerationRequest({...input, university: '가상대학교', excerpt: '', type: '인적성'}).university).toBe('가상대학교');
-    expect(() => parseGenerationRequest({...input,type:'학생부'})).toThrow('LOCAL_ONLY');
-    expect(() => parseGenerationRequest({...input,excerpt:'실제 활동 내용'})).toThrow('ACTIVITY_NOT_ALLOWED');
-    expect(() => parseGenerationRequest({...input, excerpt: '', type: '제시문'})).toThrow('REFERENCE_REQUIRED');
-    expect(parseGenerationRequest({...input, count: 10}).count).toBe(10);
-    expect(() => parseGenerationRequest({...input, count: 11})).toThrow();
-    expect(() => parseGenerationRequest({...input, count: 0})).toThrow();
-    expect(() => parseGenerationRequest({...input, excerpt: 'a'.repeat(8001)})).toThrow();
-  });
+  it('accepts only reviewed student activity excerpts with bounded counts',()=>{
+ expect(parseGenerationRequest({...input,university:'가상대학교'}).university).toBe('가상대학교');
+ for(const type of ['인적성','제시문'])expect(()=>parseGenerationRequest({...input,type})).toThrow();
+ expect(()=>parseGenerationRequest({...input,excerpt:''})).toThrow('EXCERPT_REQUIRED');
+ expect(parseGenerationRequest({...input,count:10}).count).toBe(10);
+ for(const count of [0,11])expect(()=>parseGenerationRequest({...input,count})).toThrow();
+ expect(()=>parseGenerationRequest({...input,excerpt:'a'.repeat(8001)})).toThrow();
+ });
   it('rejects invented reference IDs and malformed output', () => {
     expect(() => parseGeneratedContent({passage: '', questions: [{...question, sourceIds: ['invented']}]}, [])).toThrow();
     expect(() => parseGeneratedContent({passage: '', questions: []}, [])).toThrow();
@@ -110,11 +108,7 @@ describe('Google browser-direct BYOK', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(envelope(undefined, 'MAX_TOKENS')))));
     await expect(generateQuestions(key, input)).rejects.toThrow('응답 형식');
   });
-  it('requires a generated passage for passage-type questions', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(envelope()))));
-    const reference = {id: 'ref-1', university: '', department: '', year: '', kind: '기출 제시문', source: '가상 출처', text: '가상 제시문 텍스트'};
-    await expect(generateQuestions(key, {...input, type: '제시문', references: [reference]})).rejects.toThrow('응답 형식');
-  });
+  it('rejects retired passage API before any network call',async()=>{const fetchMock=vi.fn();vi.stubGlobal('fetch',fetchMock);await expect(generateQuestions(key,{...input,type:'제시문'})).rejects.toThrow();expect(fetchMock).not.toHaveBeenCalled();});
   it('does not send a request when already cancelled', async () => {
     const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock);
     const controller = new AbortController(); controller.abort();

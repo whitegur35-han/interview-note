@@ -34,7 +34,7 @@ describe('PDF reference catalog',()=>{
    expect(ref.source).toContain('PDF');
    expect(['학생부','제시문','인적성']).toContain(ref.interviewType);
    expect(['인문사회','자연과학','공통']).toContain(ref.field);
-   if(ref.interviewType==='제시문')expect(()=>parseGenerationRequest({type:'제시문',university:ref.university,department:ref.department||'가상학과',excerpt:'',references:[ref],count:2,confirmedNonPersonal:true})).not.toThrow();
+   if(ref.interviewType==='학생부')expect(()=>parseGenerationRequest({type:'학생부',university:ref.university,department:ref.department||'가상학과',excerpt:'가상 활동에서 에너지 사용량을 측정하고 실험 조건을 비교하여 결과를 발표했습니다.',references:[ref],count:2,confirmedNonPersonal:true})).not.toThrow();
   }
  });
  it('matches university aliases but never substitutes an unrelated university',()=>{

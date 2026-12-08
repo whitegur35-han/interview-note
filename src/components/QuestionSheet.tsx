@@ -8,7 +8,7 @@ export default function QuestionSheet({set,studentName,onBack,onUpdate,onDelete,
  const heading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{setPage(1);setShowAll(true);window.scrollTo(0,0);heading.current?.focus();},[set.id]);
  const edit=(id:string,patch:Partial<Question>)=>onUpdate({questions:set.questions.map(q=>q.id===id?{...q,...patch}:q)});
- const modeLabel=set.mode==='local'?'학생부 로컬 초안':set.mode==='demo'?'고정 가상 예시':set.mode==='manual'?'직접 작성':'AI 생성';
+ const modeLabel=set.mode==='example'?'저장된 면접 예시 · 개인 맞춤 분석 아님':set.mode==='local'?'학생부 로컬 초안':set.mode==='demo'?'고정 가상 예시':set.mode==='manual'?'직접 작성':'AI 생성';
  return <div className="generator-page">
   <header className="page-heading no-print"><div><p className="eyebrow">QUESTION SHEET</p><h1 ref={heading} tabIndex={-1}>면접 질문지</h1><p className="muted">완성한 질문을 순서대로 확인하고 바로 연습하세요.</p></div><button className="btn secondary" onClick={onBack}><ArrowLeft size={16}/> 질문지 목록으로 돌아가기</button></header>
   <section className="panel print-area" aria-label="완성한 면접 질문지">
