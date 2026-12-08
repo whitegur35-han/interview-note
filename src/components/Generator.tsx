@@ -25,7 +25,7 @@ export default function Generator({data,onChange,apiKey,demo,onPractice}:Props){
  const [localText,setLocalText]=useState('');
 
  const [progress,setProgress]=useState<PdfProgress|null>(null);
- const [preview,setPreview]=useState<GenerationRequest|null>(null);
+ const [consent,setConsent]=useState(false);
 
  const controller=useRef<AbortController|null>(null);const readController=useRef<AbortController|null>(null);
  const latest=useRef({data,onChange});latest.current={data,onChange};
@@ -38,8 +38,7 @@ export default function Generator({data,onChange,apiKey,demo,onPractice}:Props){
  const universities=[...new Set(catalogReferences.map(r=>r.university))].filter(v=>v!=='공통').sort((a,b)=>a.localeCompare(b,'ko'));
  const references=getRecommendedReferences({university,department,type:'학생부'});
  useEffect(()=>{if(error)document.getElementById('generation-error')?.scrollIntoView({block:'center',behavior:'smooth'});},[error]);
- useEffect(()=>{if(preview)document.getElementById('transmission-preview')?.scrollIntoView({block:'start',behavior:'smooth'});},[!!preview]);
- function resetPreview(){setPreview(null);setError('');}
+ function resetPreview(){setConsent(false);setError('');}
  function clearLocal(){readController.current?.abort();readController.current=null;setReading(false);setProgress(null);setLocalText('');setMessage('');resetPreview();}
  function changeType(value:InterviewType|''){resetPreview();setType(value);}
  function changeStudent(id:string){const apps=data.applications.filter(a=>a.studentId===id);const app=apps.length===1?apps[0]:undefined;setApplicationId(app?.id||'');setUniversity(app?.university||'');setDepartment(app?.department||'');clearLocal();setStudentId(id);const record=data.students.find(s=>s.id===id)?.record;setLocalText(record?.text||'');}
@@ -68,32 +67,27 @@ export default function Generator({data,onChange,apiKey,demo,onPractice}:Props){
   if(!university.trim()||!department.trim()){setError('대학과 학과를 입력해 주세요.');return false;}
   return true;
  }
- function addSet(content:GeneratedContent,mode:QuestionSet['mode'],savedRefs=preview?.references||[]){
+ function addSet(content:GeneratedContent,mode:QuestionSet['mode'],savedRefs:GenerationRequest['references']=[]){
   if(!type||!currentStudent)return;
   const set:QuestionSet={id:uid(),studentId,applicationId:data.applications.find(a=>a.studentId===studentId&&a.university.trim()===university.trim()&&a.department.trim()===department.trim())?.id||'',university:university.trim(),department:department.trim(),title:`${university.trim()} ${department.trim()} ${type} 질문지`.slice(0,100),type,createdAt:new Date().toISOString(),mode,passage:content.passage,questions:content.questions.map(q=>({...q,id:uid()})),sources:savedRefs.map(({id,university,department,year,kind,source,text})=>({id,university,department,year,kind,source,text}))};
   const current=latest.current;current.onChange({...current.data,questionSets:[set,...current.data.questionSets]});
   resetPreview();setActiveSetId(set.id);setMessage('');
  }
  function createLocal(){setError('');if(!validateBasics()||!type)return;try{const result=offlineQuestions(type,university,department,count);addSet(result.content,'example',result.references);}catch(e){setError((e as Error).message);}}
- function preparePreview(){setError('');if(demo){setError('가상 자료 체험에서는 외부 API를 호출하지 않습니다. 내 기록으로 돌아가서 실행해 주세요.');return;}if(!apiKey){setError('내 작업 공간에서 API 키를 입력해 주세요.');return;}if(!validateBasics()||type!=='학생부')return;
- if(!localText.trim()){setError('학생부를 업로드하거나 인식 내용을 입력해 주세요.');return;}
- const excerpt=sanitizeStudentText(localText,data.students.map(s=>s.name));
- if(excerpt.length>80000){setError('전송 내용은 80,000자까지 지원합니다. 인식 내용을 정리해 주세요. 저장된 내용은 유지됩니다.');return;}
- if(!saveRecord(excerpt))return;setLocalText(excerpt);
- const previousQuestions=data.questionSets.filter(q=>q.studentId===studentId&&q.type==='학생부'&&q.mode==='ai').flatMap(q=>q.questions.map(x=>x.text)).slice(0,50);
- setPreview({type:'학생부',university:university.trim(),department:department.trim(),excerpt,references:references.map(({id,university,department,year,kind,source,text})=>({id,university,department,year,kind,source,text})),count,previousQuestions,confirmedNonPersonal:true});
- }
  async function requestGeneration(){
-  if(busy)return;
+  if(busy||reading)return;setError('');
   if(demo){setError('가상 자료 체험에서는 외부 API를 호출하지 않습니다. 내 기록으로 돌아가서 실행해 주세요.');return;}
   if(!apiKey){setError('내 작업 공간에서 API 키를 입력해 주세요.');return;}
-  if(!preview){setError('학생부 전송 내용을 먼저 확인해 주세요.');return;}
+  if(!validateBasics()||type!=='학생부')return;
+  if(!consent){setError('인식 내용 아래의 외부 전송 동의 항목을 확인해 주세요.');return;}
+  const excerpt=sanitizeStudentText(localText,data.students.map(s=>s.name));
+  const previousQuestions=data.questionSets.filter(q=>q.studentId===studentId&&q.type==='학생부'&&q.mode==='ai').flatMap(q=>q.questions.map(x=>x.text)).slice(0,50);
   let payload:GenerationRequest;
-  try{payload=parseGenerationRequest(preview);if(data.students.some(s=>s.name.trim().length>=2&&JSON.stringify(payload).includes(s.name.trim())))throw Error('PERSONAL_DATA');}
+  try{payload=parseGenerationRequest({type:'학생부',university:university.trim(),department:department.trim(),excerpt,references,count,previousQuestions,confirmedNonPersonal:true});if(data.students.some(s=>s.name.trim().length>=2&&JSON.stringify(payload).includes(s.name.trim())))throw Error('PERSONAL_DATA');}
   catch{setError('전송할 내용에서 개인정보를 삭제하고 길이(25~80,000자)를 확인해 주세요. 수정 내용은 화면에 유지됩니다.');return;}
   if(!saveRecord(payload.excerpt))return;setLocalText(payload.excerpt);
   setBusy(true);setError('');const abort=new AbortController();controller.current=abort;
-  try{const content=await generateQuestions(apiKey,payload,abort.signal);if(!abort.signal.aborted)addSet(content,'ai');}
+  try{const content=await generateQuestions(apiKey,payload,abort.signal);if(!abort.signal.aborted)addSet(content,'ai',payload.references);}
   catch(cause){setError(cause instanceof Error?cause.message:'질문 생성에 실패했습니다.');}
   finally{setBusy(false);controller.current=null;}
  }
@@ -126,11 +120,12 @@ export default function Generator({data,onChange,apiKey,demo,onPractice}:Props){
    {currentStudent?.record&&<p className="badge">저장된 학생부 · {currentStudent.record.text.length.toLocaleString()}자</p>}
    {reading&&<div role="status"><p>{progress?`${progress.page}/${progress.total}쪽 · ${progress.status}`:'학생부 읽는 중…'}</p><progress max={1} value={progress?(progress.page-1+progress.progress)/progress.total:0}/><button className="btn secondary" onClick={()=>{readController.current?.abort();setReading(false);setMessage('읽기를 취소했습니다. 기존 학생부는 유지됩니다.');}}>PDF 읽기 취소</button></div>}
    <details><summary>인식 내용 확인·수정</summary><label className="field">학생부 인식 내용<textarea rows={10} maxLength={100000} disabled={!currentStudent||busy||reading} value={localText} onChange={e=>{setLocalText(e.target.value);resetPreview();}}/></label><button className="btn secondary" disabled={!currentStudent||busy||reading} onClick={()=>{const text=sanitizeStudentText(localText,data.students.map(s=>s.name));resetPreview();if(saveRecord(text)){setLocalText(text);setMessage('학생부 내용을 저장했습니다.');}}}>인식 내용 저장</button></details>
-   <div className="toolbar"><button className="btn primary" disabled={reading||busy} onClick={preparePreview}>학생부 맞춤 질문 만들기</button>{currentStudent?.record&&<button className="btn ghost" disabled={busy||reading} onClick={deleteRecord}>저장된 학생부 삭제</button>}</div>
+   <label className="checkbox-field"><input type="checkbox" checked={consent} disabled={busy||reading} onChange={e=>{setConsent(e.target.checked);setError('');}}/> 인식 내용을 확인·수정했으며, 개인정보·기밀정보가 없는 내용의 외부 AI 전송에 동의합니다. API 제공사의 자료 처리 조건과 키의 과금 설정을 확인했습니다.</label>
+   <div className="toolbar"><button className="btn primary" disabled={reading||busy} onClick={()=>void requestGeneration()}>{busy?'질문 생성 중…':'학생부 맞춤 질문 만들기'}</button>{currentStudent?.record&&<button className="btn ghost" disabled={busy||reading} onClick={deleteRecord}>저장된 학생부 삭제</button>}</div>
+   {busy&&<div role="status"><p>AI 응답을 기다리고 있습니다. 최대 60초가 걸릴 수 있습니다.</p><button className="btn secondary" onClick={()=>controller.current?.abort()}>생성 취소</button></div>}
    {!apiKey&&<p className="helper">맞춤 질문 생성은 내 작업 공간에서 API 키를 연결한 뒤 사용할 수 있습니다.</p>}
   </section>}
   {type&&<section className="panel"><h2>{type==='인적성'?'기본 인적성 질문':'학과별 예상 질문'}</h2><p>API 없이 저장된 질문과 참고자료의 평가 관점을 활용합니다. 학생부 개인 맞춤 분석이나 실제 기출 원문이 아닙니다.</p><button className="btn primary" disabled={busy} onClick={createLocal}>면접 질문 예시 만들기</button>{type==='학생부'&&!apiKey&&<p className="helper">내 작업 공간에서 API 키를 연결하면 확인한 학생부 활동을 바탕으로 맞춤 질문도 만들 수 있습니다.</p>}</section>}
-  {preview&&<section id="transmission-preview" className="panel transmission-preview"><h2>외부 전송 전 확인</h2><p>아래 내용에서 개인정보를 직접 수정·삭제하세요. 저장해서 전송하면 수정한 내용을 이 브라우저에 저장하고 Gemini로 전송합니다. PDF 원본은 보내지 않습니다.</p><label className="field">전송할 학생부 내용<textarea rows={12} maxLength={80000} disabled={busy} value={preview.excerpt} onChange={e=>{setPreview({...preview,excerpt:e.target.value});setError('');}}/></label><p className="helper">{preview.excerpt.length.toLocaleString()}자 · 개인정보·기밀정보가 없는지 확인하세요. 자동 필터는 완전한 익명화를 보장하지 않습니다. API 제공사의 자료 처리 조건과 키의 과금 설정을 확인한 후 전송하세요.</p><button className="btn primary" disabled={busy} onClick={()=>void requestGeneration()}>{busy?'질문 생성 중…':'저장해서 전송하기'}</button>{busy&&<><p role="status">AI 응답을 기다리고 있습니다. 최대 60초가 걸릴 수 있습니다.</p><button className="btn secondary" onClick={()=>controller.current?.abort()}>생성 취소</button></>}</section>}
   {demo&&<p className="helper">가상 체험에서는 외부 API를 호출하지 않습니다.</p>}
  </div>;
 }

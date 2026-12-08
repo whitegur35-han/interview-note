@@ -48,6 +48,7 @@
 | 기능 | 5일차 연습 계획 예약 | 학생별 기록 안에 예약 기능 위치 | 예약 버튼·준비 상태 안내·달력에서 바로 예약 | 질문지 없이 일정부터 계획. [전](screenshots/2026-12-09/02-onboarding-and-planning/before/planning.png) · [후](screenshots/2026-12-09/02-onboarding-and-planning/after/planning.png) |
 | 사용성 | 5일차 달력 날짜에서 예약 | 별도 연습 일정 예약 버튼으로 이동 | 날짜 클릭 시 같은 화면에서 학생·대학·시간 입력 후 선택 날짜에 저장, 별도 예약 버튼 제거 | 날짜를 다시 입력하지 않고 일정 맥락에서 예약. [전](screenshots/2026-12-09/03-calendar-booking/before/calendar.png) · [후](screenshots/2026-12-09/03-calendar-booking/after/calendar.png) |
 | 사용성·오류 | 전송 확인과 생성 반응 | 읽기 전용 발췌·전체 요청·동의 체크박스와 비활성 버튼 | 같은 확인 영역에서 직접 편집·삭제 후 저장해서 전송, 오류 위치 이동·진행 안내 | 전송 내용 정리와 실행 상태를 쉽게 확인. [전](screenshots/2026-12-09/04-ai-preview/before/preview.png) · [후](screenshots/2026-12-09/04-ai-preview/after/preview.png), 모의 API 검사 |
+| 사용성 | 학생부 생성 단계 통합 | 인식 내용과 별도 전송 편집·전송 버튼 반복 | 인식 내용 수정·저장 아래 동의 후 맞춤 질문 버튼 한 번으로 생성, 별도 전송 영역 제거 | 반복 확인과 버튼 이동 감소. [전](screenshots/2026-12-09/05-single-step-generation/before/preview.png) · [후](screenshots/2026-12-09/05-single-step-generation/after/preview.png) |
 
 ## 증거 확인
 
