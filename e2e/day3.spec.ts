@@ -1,3 +1,4 @@
+import ExcelJS from 'exceljs';
 import {test,expect,type Page} from '@playwright/test';
 import {existsSync,mkdirSync,writeFileSync} from 'node:fs';
 import type {AppData} from '../src/types';
@@ -88,11 +89,11 @@ test('달력에 면접·발표·모의면접 표시·종류 필터·날짜 상�
  await page.getByRole('button',{name:'모의면접',exact:true}).filter({has:page.locator('.event-dot')}).click();await calendar.getByRole('button',{name:'2026-12-15 일정 12건',exact:true}).click();await daily.getByRole('button',{name:'연습 기록 열기',exact:true}).first().click();await expect(page.getByRole('heading',{name:'모의면접 기록',exact:true})).toBeVisible();await expect(page.getByRole('textbox',{name:'질문 1 학생 답변',exact:true})).toBeVisible();
 });
 
-test('질문지 보관함·문항 페이지·전체 보기와 인쇄·HTML 미리보기 페이지',async({page})=>{
+test('질문지 보관함·문항 페이지·전체 보기와 인쇄·엑셀 미리보기 페이지',async({page})=>{
  await seed(page);await nav(page,'질문 만들기');await page.getByRole('button',{name:'저장한 질문지 (12)',exact:true}).click();await expect(page.locator('.compact-list .list-card')).toHaveCount(6);await page.getByRole('button',{name:'저장한 질문지 다음 페이지',exact:true}).click();await expect(page.locator('.compact-list .list-card').first()).toContainText('가상 질문지 07');await page.getByLabel('질문지 검색',{exact:true}).fill('가상 질문지 01');await page.locator('.compact-list .list-card').click();
  await expect(page.locator('.main-question:visible')).toHaveCount(10);await page.getByRole('button',{name:'질문별 보기',exact:true}).click();await expect(page.locator('.main-question:visible')).toHaveCount(1);await page.getByRole('button',{name:'질문지 문항 다음 페이지',exact:true}).click();await expect(page.locator('.main-question:visible')).toHaveText('가상 활동에서 맡은 역할을 설명해 주세요 2');await page.getByRole('button',{name:'전체 질문 보기',exact:true}).click();await expect(page.locator('.main-question:visible')).toHaveCount(10);await page.getByRole('button',{name:'질문별 보기',exact:true}).click();
  await page.emulateMedia({media:'print'});await expect(page.locator('.main-question:visible')).toHaveCount(10);await expect(page.getByRole('navigation',{name:'주 메뉴'})).toBeHidden();await page.emulateMedia({media:'screen'});
- await nav(page,'학생 관리');await page.getByRole('button',{name:'학생 일괄 등록',exact:true}).click();const rows=Array.from({length:25},(_,i)=>({number:String(100+i),name:'가상 추가'+i,university:'가상대',department:'가상학과',announcementDate:'',date:''}));const html='<script id="interview-registration-data" type="application/json">'+JSON.stringify({version:1,rows})+'</script>';await page.getByLabel('학생 HTML 파일').setInputFiles({name:'fictional.html',mimeType:'text/html',buffer:Buffer.from(html)});
+ await nav(page,'학생 관리');await page.getByRole('button',{name:'학생 일괄 등록',exact:true}).click();const rows=Array.from({length:25},(_,i)=>({number:String(100+i),name:'가상 추가'+i,university:'가상대',department:'가상학과',announcementDate:'',date:''}));const workbook=new ExcelJS.Workbook(),sheet=workbook.addWorksheet('학생등록');sheet.addRow(['학번','이름','지원 대학','지원 학과','1단계 합격자 발표일','면접일']);rows.forEach(r=>sheet.addRow([r.number,r.name,r.university,r.department,r.announcementDate,r.date]));await page.getByLabel('학생 엑셀 파일').setInputFiles({name:'fictional.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(await workbook.xlsx.writeBuffer())});
  await expect(page.locator('tbody tr')).toHaveCount(10);await page.getByRole('button',{name:'업로드 미리보기 다음 페이지',exact:true}).click();await expect(page.locator('tbody tr')).toHaveCount(10);await page.getByRole('button',{name:'업로드 미리보기 다음 페이지',exact:true}).click();await expect(page.locator('tbody tr')).toHaveCount(5);expect((await stored(page)).students).toHaveLength(14);
 });
 
