@@ -35,7 +35,7 @@ export function readableDate(value: string): string {
   }).format(parsed);
 }
 import type {AppData,InterviewType} from '../types';
-export type CalendarEventKind='면접'|'발표'|'모의면접';
+export type CalendarEventKind='면접'|'발표'|'모의면접'|'최종합격';
 export interface CalendarEvent {id:string;recordId:string;kind:CalendarEventKind;date:string;studentId:string;university:string;department:string;inactive:boolean;status:string;types:InterviewType[]}
 export interface CalendarFilters {studentId?:string;interviewType?:InterviewType|'';showInactive?:boolean;kind?:CalendarEventKind|''}
 /** Build dated events without inventing dates for applications awaiting a schedule. */
@@ -47,6 +47,7 @@ export function calendarEvents(data:AppData,filters:CalendarFilters={}):Calendar
   if((!filters.showInactive&&app.stage==='불합격')||(filters.studentId&&app.studentId!==filters.studentId)||(filters.interviewType&&!app.types.includes(filters.interviewType)))continue;
   const common={recordId:app.id,studentId:app.studentId,university:app.university,department:app.department,inactive:app.stage==='불합격',status:`1단계 ${app.stage}`,types:app.types};
   if(app.date)events.push({...common,id:`interview:${app.id}`,kind:'면접',date:app.date});
+  if(app.finalAnnouncementDate)events.push({...common,id:`final:${app.id}`,kind:'최종합격',date:app.finalAnnouncementDate,status:`최종 ${app.finalResult||'미확인'}`});
   if(app.announcementDate)events.push({...common,id:`announcement:${app.id}`,kind:'발표',date:app.announcementDate});
  }
  for(const practice of data.practices){

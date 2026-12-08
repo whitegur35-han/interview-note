@@ -42,6 +42,7 @@
 | 디자인 | 4일차 대시보드 간결화·색상 통일 | 큰 홍보 문구와 초록색·파란색 혼용 | 대시보드·면접 일정·면접 연습 중심 배치, 회색·남색·파란색 통일, 중복 안내 축소 | 핵심 기록을 바로 확인. [전](screenshots/2026-12-08/02-clean-dashboard/before/dashboard.png) · [후](screenshots/2026-12-08/02-clean-dashboard/after/dashboard.png), PC·모바일 6개 메뉴 화면 폭 확인 |
 | 디자인 | 4일차 첫 화면 앱 소개 | 대시보드 제목과 날짜 | 면접노트 제목과 일정·질문지·연습 기록 관리 설명 | 앱의 용도를 짧게 전달. [전](screenshots/2026-12-08/03-home-introduction/before/home.png) · [후](screenshots/2026-12-08/03-home-introduction/after/home.png) |
 | 기능·오류 처리 | 4일차 학생부 인식과 재사용 | 줄별 활동 키워드 필터·임시 저장 | 문단·페이지 연결과 꼬리말 정리, 활동 선택 제거, 학생별 저장·교체·삭제·재생성 | 정상 본문 누락과 반복 업로드 해소. [전](screenshots/2026-12-08/04-student-record-reuse/before/student-record.png) · [후](screenshots/2026-12-08/04-student-record-reuse/after/student-record.png), 가상 PDF·OCR·모의 API 검증 |
+| 기능·디자인 | 5일차 결과 입력·달력 | 지원 정보 수정 안에서 1단계만 입력, 달력은 인원 수 표시 | 학생 관리·일정의 결과 입력 버튼, 1단계·최종 결과 및 최종 발표일, 이름·대학·일정 표시와 네 종류 색상, 불합격 제외·회색 표시 | 합불 결과와 면접 대상을 빠르게 확인. [전](screenshots/2026-12-08/06-results-calendar/before/calendar.png) · [후](screenshots/2026-12-09/01-results-calendar/after/calendar.png) |
 
 ## 증거 확인
 

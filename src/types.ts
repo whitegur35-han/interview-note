@@ -1,7 +1,7 @@
 export type InterviewType = '학생부' | '제시문' | '인적성';
 export type Stage = '미확인' | '합격' | '불합격';
 export interface Student {id:string; name:string; number:string; note:string; record?:{text:string;updatedAt:string}}
-export interface Application {id:string; studentId:string; university:string; department:string; admission:string; date:string; announcementDate?:string; endTime:string; location:string; types:InterviewType[]; stage:Stage; note:string}
+export interface Application {id:string; studentId:string; university:string; department:string; admission:string; date:string; announcementDate?:string; endTime:string; location:string; types:InterviewType[]; stage:Stage; finalResult?:Stage; finalAnnouncementDate?:string; note:string}
 export interface Reference {id:string; university:string; department:string; year:string; kind:string; source:string; text:string}
 export interface Question {id:string; text:string; followUp:string; intent:string; evidence:string; sourceIds:string[]; sampleAnswer:string; rubric:string}
 export interface QuestionSet {id:string; studentId:string; applicationId:string; university?:string; department?:string; title:string; type:InterviewType; createdAt:string; mode:'demo'|'ai'|'manual'|'local'|'example'; passage:string; questions:Question[]; sources?:Reference[]}
