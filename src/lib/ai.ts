@@ -115,11 +115,15 @@ async function readLimitedResponse(response: Response): Promise<string> {
   } finally {reader.releaseLock();}
 }
 
+export function normalizeApiKey(value:string):string {
+ return value.replace(/[\s\u200B-\u200D\u2060\uFEFF]/g,'').replace(/^["'‘’“”]|["'‘’“”]$/g,'');
+}
 let generationInFlight = false;
 export async function generateQuestions(key: string, input: GenerationRequest, signal?: AbortSignal): Promise<GeneratedContent> {
   if (signal?.aborted) throw new Error('질문 생성을 취소했습니다.');
-  if (!key.trim()) throw new Error('설정에서 본인의 Gemini API 키를 입력해 주세요.');
-  if (!/^[A-Za-z0-9_-]{20,200}$/.test(key.trim())) throw new Error('API 키 형식을 확인해 주세요. 공백이나 잘못된 문자가 있습니다.');
+  const cleanKey=normalizeApiKey(key);
+  if (!cleanKey) throw new Error('설정에서 본인의 Gemini API 키를 입력해 주세요.');
+  if (!/^[\x21-\x7E]{20,512}$/.test(cleanKey)) throw new Error('API 키만 붙여넣어 주세요. 키는 20~512자의 영문·숫자·기호여야 합니다. 한글 설명이나 전체 코드 대신 키 값만 복사해 주세요.');
   if (generationInFlight) throw new Error('진행 중인 질문 생성이 있습니다. 완료하거나 취소한 뒤 다시 시도해 주세요.');
   let payload: GenerationRequest;
   try { payload = parseGenerationRequest(input); }
@@ -133,7 +137,7 @@ export async function generateQuestions(key: string, input: GenerationRequest, s
   try {
     // Explicit BYOK browser prototype: no relay, Files API, retries, search tools, or paid fallback.
     const response = await fetch(AI_ENDPOINT, {
-      method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': key.trim()},
+      method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': cleanKey},
       body: JSON.stringify(createGeminiRequestBody(payload)), signal: controller.signal, credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'strict-origin-when-cross-origin',
     });
     if (!response.ok) {

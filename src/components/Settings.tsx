@@ -12,6 +12,7 @@ export default function Settings({data,onRestore,onClear,apiKey,setApiKey,demo,i
  <div className="page-subnav" aria-label="작업 공간 메뉴">{([['ai','AI 연결'],['backup','백업·복원'],['delete','데이터 삭제']] as const).map(([id,label])=><button className={'btn '+(section===id?'primary':'secondary')} aria-pressed={section===id} key={id} disabled={busy} onClick={()=>{setSection(id);setMessage('');}}>{label}</button>)}</div>
  {section==='ai'&&<section className="panel"><h2>AI 연결</h2><p className="muted">본인의 API 키를 연결하면 학생부 활동 기반 맞춤 질문을 생성할 수 있습니다. 키는 현재 탭을 닫거나 새로고침하면 사라집니다.</p>
  <label className="field">API 키<input type="password" autoComplete="off" spellCheck={false} value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder="현재 탭에서만 사용"/></label>
+<p className="helper">키 값만 붙여넣으세요. 복사할 때 섞인 공백·줄바꿈·보이지 않는 문자는 전송 전에 제거합니다.</p>
  <button className="btn ghost" onClick={()=>setApiKey('')} disabled={!apiKey}>키 지우기</button>
  <div className="alert"><strong>연결 서비스: Gemini</strong></div><p className="helper">별도 서버 계정은 필요하지 않습니다. 본인의 키만 현재 탭에서 사용하세요. 키를 앱 코드에 넣거나 공용으로 공유하지 마세요. 브라우저 확장 프로그램이나 악성 스크립트로부터 키의 안전을 보장하지 않습니다.</p>
  <div className="alert">유료 프로젝트의 키를 입력하면 비용이 발생할 수 있습니다. 앱은 계정의 무료 여부를 확인할 수 없습니다. 요청 한도 소진 시 생성을 중단하며 자동 재시도하지 않습니다.</div>

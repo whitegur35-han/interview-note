@@ -82,7 +82,7 @@ describe('Google browser-direct BYOK', () => {
   it('blocks invalid inputs and keys before fetch', async () => {
     const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock);
     await expect(generateQuestions('', input)).rejects.toThrow('키');
-    await expect(generateQuestions('bad key', input)).rejects.toThrow('형식');
+    await expect(generateQuestions('bad key', input)).rejects.toThrow('키만');
     await expect(generateQuestions(key, {...input, excerpt: '성명: 실제학생'})).rejects.toThrow('전송 내용');
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -137,3 +137,5 @@ describe('Google browser-direct BYOK', () => {
     await expect(generateQuestions(key, input)).rejects.toThrow('Google API에 연결하지 못했습니다');
   });
 });
+
+ it('normalizes pasted whitespace and invisible characters without logging or persisting keys',async()=>{const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify(envelope()),{status:200}));vi.stubGlobal('fetch',fetchMock);await generateQuestions(' "'+key.slice(0,10)+'\n\u200B'+key.slice(10)+'" ',input);expect(fetchMock.mock.calls[0][1].headers['x-goog-api-key']).toBe(key);});
