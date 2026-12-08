@@ -2,7 +2,7 @@ import type { InterviewType, Reference } from '../types';
 
 export const AI_MODEL = 'gemini-3.1-flash-lite';
 export const AI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent`;
-export const MAX_REQUEST_BYTES = 40_000;
+export const MAX_REQUEST_BYTES = 300_000;
 export interface GenerationRequest {
   type: InterviewType;
   university?: string;
@@ -10,6 +10,7 @@ export interface GenerationRequest {
   excerpt: string;
   references: Reference[];
   count: number;
+  previousQuestions?: string[];
   confirmedNonPersonal: true;
 }
 export interface GeneratedQuestion {
@@ -46,7 +47,11 @@ export function parseGenerationRequest(value: unknown): GenerationRequest {
   });
   if (new Set(references.map(ref => ref.id)).size !== references.length) throw new Error('INVALID_INPUT');
 
-  const result: GenerationRequest = {type: value.type as InterviewType, department: string(value.department, 100, true), excerpt: string(value.excerpt, 8000), references, count: Number(value.count), confirmedNonPersonal: true};
+  const result: GenerationRequest = {type: value.type as InterviewType, department: string(value.department, 100, true), excerpt: string(value.excerpt, 80000), references, count: Number(value.count), confirmedNonPersonal: true};
+  if(value.previousQuestions!==undefined){
+    if(!Array.isArray(value.previousQuestions)||value.previousQuestions.length>100)throw new Error('INVALID_INPUT');
+    result.previousQuestions=value.previousQuestions.map(q=>string(q,1500,true));
+  }
   if (value.university !== undefined) result.university = string(value.university, 100);
   if (suspectedPersonalData(JSON.stringify(result))) throw new Error('PERSONAL_DATA');
   if (new TextEncoder().encode(JSON.stringify(result)).length > MAX_REQUEST_BYTES) throw new Error('TOO_LARGE');
@@ -81,6 +86,7 @@ const systemInstruction = `너는 교사의 학생부 기반 면접 질문 작�
 사용자가 확인한 비개인 활동 발췌(excerpt)만 근거로 삼고, 기록에 없는 경험이나 개인 신상을 추측하지 않는다. 학생의 이름·학교·연락처를 요청하거나 답변에 재현하지 않는다.
 대학과 학과를 고려해 활동 동기, 실제 역할, 탐구 과정과 근거, 한계, 전공 연결을 고르게 묻는다. 모든 질문은 excerpt의 구체적인 활동 근거를 evidence에 적는다.
 참고 요약이 제공되면 해당 대학·계열 범위를 지키며 관련 평가 관점만 활용한다. 실제 기출이라고 주장하지 않는다. sourceIds에는 실제로 사용한 입력 참조 ID만 쓴다. 참고가 있다면 모든 질문에 그중 적절한 ID를 포함한다.
+previousQuestions는 이전 질문이다. 같은 질문을 반복하지 말고 다른 활동 근거나 관점으로 새 질문을 만든다.
 passage는 빈 문자열이다. questions에 정확히 count개의 서로 다른 본질문을 반환하고 꼬리질문은 followUp에 분리한다. 각 문항은 text,followUp,intent,evidence,sourceIds,sampleAnswer,rubric을 가진다. 학생의 답변을 지어내지 않으며 sampleAnswer는 비워도 된다.`;
 
 /** The same body is shown in the preview and sent to Google's fixed endpoint. Never includes a key. */

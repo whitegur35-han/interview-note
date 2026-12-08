@@ -5,9 +5,9 @@ const activityWords=/탐구|연구|조사|실험|분석|발표|토론|프로젝�
 const administrativeLine=/출결상황|수업일수|결석일수|지각|조퇴|결과\s*일수|원점수\s*[/／(]|과목평균|석차등급|이수단위|성취도\s*[(（]|학적사항/;
 const identifyingLine=/성명|학생명|학번\s*[:：]|주민등록|생년월일|보호자|연락처|전화번호|도로명주소|인적사항|인적·학적|학교생활기록부|학교명|학교코드|담임교사|사진\s*[:：]|성별\s*[:：]|주소\s*[:：]/;
 
-/** Minimise identifying text in the UI and snippets. Raw PDF text is never persisted. */
+/** Minimise identifying text in the UI and snippets. Only cleaned text is persisted; original PDF bytes are never stored. */
 export function sanitizeStudentText(text:string,knownNames:string[]=[]):string{
- let safe=text.split(/\r?\n/).filter(line=>!identifyingLine.test(line)&&!/^\s*(?:이름|성별|주소|학번)(?:\s|[:：])/.test(line)).join('\n');
+ let safe=text.split(/\r?\n/).filter(line=>!/^\s*(?:성명|학생명|이름|성별|주소|학번|주민등록번호|생년월일|보호자|연락처|전화번호|도로명주소|학교명|학교코드|담임교사|사진)(?:\s|[:：])/.test(line)&&!/^\s*(?:학교생활기록부|인적사항|인적·학적사항)\s*$/.test(line)).join('\n');
  safe=safe.replace(/\b\d{6}\s*[-–]\s*[1-4]\d{6}\b/g,'[개인번호 제외]').replace(/\b01[016789][\s-]?\d{3,4}[\s-]?\d{4}\b/g,'[연락처 제외]').replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,'[이메일 제외]');
  for(const name of knownNames.map(v=>v.trim()).filter(v=>v.length>=2))safe=safe.split(name).join('[학생]');
  return safe;

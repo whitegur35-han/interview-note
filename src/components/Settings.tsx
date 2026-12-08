@@ -17,7 +17,7 @@ export default function Settings({data,onRestore,onClear,apiKey,setApiKey,demo,i
  <div className="alert">유료 프로젝트의 키를 입력하면 비용이 발생할 수 있습니다. 앱은 계정의 무료 여부를 확인할 수 없습니다. 요청 한도 소진 시 생성을 중단하며 자동 재시도하지 않습니다.</div>
  <p className="helper">API에는 개인정보·기밀정보를 보내지 마세요. 이름만 가려도 내용으로 개인을 알아볼 수 있습니다. 가상·비개인·비기밀 자료만 확인 후 전송하세요.</p>
  <a href="https://aistudio.google.com/docs/terms" target="_blank" rel="noreferrer">Gemini 데이터 처리 조건 확인 ↗</a></section>}
- {section==='backup'&&<section className="panel"><h2>암호화 백업과 복원</h2><p className="muted">학생·일정·질문·모의면접 기록을 파일로 보관합니다. API 키와 학생부 원본은 포함하지 않습니다.</p>
+ {section==='backup'&&<section className="panel"><h2>암호화 백업과 복원</h2><p className="muted">학생·일정·질문·모의면접 기록과 저장된 학생부 인식 내용을 암호화해 보관합니다. API 키와 학생부 원본은 포함하지 않습니다.</p>
  <label className="field">백업 비밀번호 (10자 이상)<input type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
  <div className="toolbar"><button className="btn primary" disabled={busy||password.length<10} onClick={backup}>암호화 백업 다운로드</button><label className="btn secondary file-button">백업 파일 선택<input type="file" accept=".interview-backup" disabled={busy||password.length<10} onChange={e=>{const f=e.target.files?.[0];if(f)void restore(f);e.target.value='';}}/></label></div>
  <p className="helper">복원할 때는 해당 백업의 비밀번호를 입력하세요. 비밀번호를 잊으면 복구할 수 없습니다.</p>

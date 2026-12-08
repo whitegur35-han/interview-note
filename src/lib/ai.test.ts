@@ -25,7 +25,7 @@ describe('generation input boundary', () => {
  expect(()=>parseGenerationRequest({...input,excerpt:''})).toThrow('EXCERPT_REQUIRED');
  expect(parseGenerationRequest({...input,count:10}).count).toBe(10);
  for(const count of [0,11])expect(()=>parseGenerationRequest({...input,count})).toThrow();
- expect(()=>parseGenerationRequest({...input,excerpt:'a'.repeat(8001)})).toThrow();
+ expect(()=>parseGenerationRequest({...input,excerpt:'a'.repeat(80001)})).toThrow();
  });
   it('rejects invented reference IDs and malformed output', () => {
     expect(() => parseGeneratedContent({passage: '', questions: [{...question, sourceIds: ['invented']}]}, [])).toThrow();

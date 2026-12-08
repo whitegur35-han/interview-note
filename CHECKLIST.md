@@ -22,6 +22,7 @@
 
 | 축 | 항목 | AI가 처음 준 것 | 내가 바꾼 것 | 바꾼 이유 |
 |---|---|---|---|---|
+| 기능·오류 처리 | 학생부 인식과 재사용 | 줄별 활동 키워드 필터·임시 저장 | 문단·페이지 연결과 꼬리말 정리, 활동 선택 제거, 학생별 저장·교체·삭제·재생성 | 정상 본문 누락과 반복 업로드 해소. [전](screenshots/2026-12-08/04-student-record-reuse/before/student-record.png) · [후](screenshots/2026-12-08/04-student-record-reuse/after/student-record.png), 가상 PDF·OCR·모의 API 검증 |
 | 디자인 | 첫 화면 앱 소개 | 대시보드 제목과 날짜 | 면접노트 제목과 일정·질문지·연습 기록 관리 설명 | 앱의 용도를 짧게 전달. [전](screenshots/2026-12-08/03-home-introduction/before/home.png) · [후](screenshots/2026-12-08/03-home-introduction/after/home.png) |
 | 디자인 | 대시보드 간결화·색상 통일 | 큰 홍보 문구와 초록색·파란색 혼용 | 대시보드·면접 일정·면접 연습 중심 배치, 회색·남색·파란색 통일, 중복 안내 축소 | 핵심 기록을 바로 확인. [전](screenshots/2026-12-08/02-clean-dashboard/before/dashboard.png) · [후](screenshots/2026-12-08/02-clean-dashboard/after/dashboard.png), PC·모바일 6개 메뉴 화면 폭 확인 |
 | 디자인 | 개선 1: 정보 우선순위·상태 구분 | 기본 메뉴와 단순 목록 | 승인된 계획에 따라 에이전트가 탐색 메뉴·요약 카드·날짜 타일·모바일 폼 개선 | 다가오는 면접과 다음 행동을 쉽게 확인하도록 함. docs/improvement-1.md |

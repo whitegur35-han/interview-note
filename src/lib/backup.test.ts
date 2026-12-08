@@ -5,7 +5,7 @@ import { decryptBackup, encryptBackup } from './backup';
 const password = '가상자료-백업비밀번호-12345';
 function fixture() {
   const data = emptyData();
-  data.students.push({ id: 'synthetic-student', name: '가상학생테스트', number: '1', note: '외부로 보내지 않는 가상 메모' });
+  data.students.push({ id: 'synthetic-student', name: '가상학생테스트', number: '1', note: '외부로 보내지 않는 가상 메모',record:{text:'가상 학생부 내용: 교실 전력 사용량 비교',updatedAt:'2026-12-08T10:00:00.000Z'} });
   return data;
 }
 
@@ -15,6 +15,7 @@ describe('encrypted workspace backups', () => {
     expect(encrypted).not.toContain('가상학생테스트');
     expect(encrypted).not.toContain('외부로 보내지 않는');
     expect(encrypted).not.toContain(password);
+    expect(encrypted).not.toContain('교실 전력');
     expect(await decryptBackup(encrypted, password)).toEqual(fixture());
     expect(Object.keys(JSON.parse(encrypted)).sort()).toEqual(['ciphertext', 'format', 'iv', 'salt', 'version']);
   });

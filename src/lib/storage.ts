@@ -10,7 +10,7 @@ const question=z.object({id,text:s,followUp:s,intent:s,evidence:s,sourceIds:z.ar
 const reference=z.object({id,university:s,department:s,year:s,kind:s,source:s,text:s}).strict();
 export const dataSchema=z.object({
  version:z.literal(1),
- students:z.array(z.object({id,name:s,number:s,note:s}).strict()).max(1000),
+ students:z.array(z.object({id,name:s,number:s,note:s,record:z.object({text:z.string().min(1).max(100000),updatedAt:z.iso.datetime()}).strict().optional()}).strict()).max(1000),
  applications:z.array(z.object({id,studentId:id,university:s,department:s,admission:s,date:z.union([localDate,z.literal('')]),announcementDate:z.union([localDate,z.literal('')]).optional(),endTime:time,location:s,types:z.array(z.enum(['학생부','제시문','인적성'])).min(1),stage:z.enum(['미확인','합격','불합격']),note:s}).strict()).max(10000),
  references:z.array(reference).max(1000),
  questionSets:z.array(z.object({id,studentId:s,applicationId:s,university:s.optional(),department:s.optional(),title:s,type:z.enum(['학생부','제시문','인적성']),createdAt:s,mode:z.enum(['demo','ai','manual','local','example']),passage:s,questions:z.array(question).max(100),sources:z.array(reference).max(5).optional()}).strict()).max(10000),

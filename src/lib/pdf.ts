@@ -2,6 +2,7 @@ import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import type { RenderTask } from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { createWorker } from 'tesseract.js';
+import {restorePdfText,type TextPage} from './pdfText';
 
 GlobalWorkerOptions.workerSrc = pdfWorker;
 export interface PdfProgress {page: number; total: number; progress: number; status: string}
@@ -33,13 +34,15 @@ export async function extractPdf(file: File, onProgress: (progress: PdfProgress)
     const pdf = await withAbort(task.promise, signal);
     pageCount = pdf.numPages;
     if (pageCount > 40) throw new Error('한 번에 40쪽까지 읽을 수 있습니다. PDF를 나누어 주세요.');
-    const parts: string[] = [];
+    const parts: TextPage[] = [];
     for (let index = 1; index <= pdf.numPages; index++) {
       if (signal.aborted) throw aborted();
       currentPage = index;
       onProgress({page: index, total: pageCount, progress: 0, status: '페이지 읽는 중'});
       const page = await withAbort(pdf.getPage(index), signal);
       const content = await withAbort(page.getTextContent(), signal);
+      const dimensions=page.getViewport({scale:1});
+      let boxes=content.items.flatMap(item=>'str' in item?[{text:item.str,x:item.transform[4],y:dimensions.height-item.transform[5],width:item.width,height:Math.abs(item.height)||10}]:[]);
       let text = content.items.map(item => 'str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : '').join('').trim();
       if (text.replace(/\s/g, '').length < 20) {
         if (!worker) {
@@ -65,16 +68,18 @@ export async function extractPdf(file: File, onProgress: (progress: PdfProgress)
         renderTask = page.render({canvasContext: context, canvas, viewport: limited});
         await withAbort(renderTask.promise, signal);
         renderTask = undefined;
-        const result = await withAbort(worker.recognize(canvas), signal);
+        const result = await withAbort(worker.recognize(canvas, {}, {blocks:true,text:true}), signal);
         text = result.data.text.trim();
+        boxes=(result.data.blocks||[]).flatMap(block=>block.paragraphs.flatMap(paragraph=>paragraph.lines.map(line=>({text:line.text,x:line.bbox.x0/scale,y:line.bbox.y0/scale,width:(line.bbox.x1-line.bbox.x0)/scale,height:(line.bbox.y1-line.bbox.y0)/scale}))));
+        if(!boxes.length&&text)boxes=text.split(/\n/).map((text,i)=>({text,x:0,y:20+i*14,width:dimensions.width,height:12}));
         canvas.width = 0; canvas.height = 0;
       }
       if (signal.aborted) throw aborted();
-      parts.push(`[${index}쪽]\n${text || '(글자를 인식하지 못했습니다. 직접 입력해 주세요.)'}`);
+      parts.push({width:dimensions.width,height:dimensions.height,boxes});
       onProgress({page: index, total: pageCount, progress: 1, status: '페이지 완료'});
       page.cleanup();
     }
-    return parts.join('\n\n');
+    return restorePdfText(parts);
   } catch (error) {
     if (signal.aborted) throw aborted();
     if (error instanceof Error && error.name === 'PasswordException') throw new Error('암호가 걸린 PDF입니다. 암호를 해제한 사본을 사용해 주세요.');
