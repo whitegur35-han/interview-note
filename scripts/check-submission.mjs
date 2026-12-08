@@ -19,7 +19,9 @@ for(const path of ['CHECKLIST.md','README.md','.github/workflows/pages.yml','vid
 report(!existsSync(resolve(root,'AGENTS.md')),'상위 작업 지침 제출 제외');
 const checklist=existsSync(resolve(root,'CHECKLIST.md'))?readFileSync(resolve(root,'CHECKLIST.md'),'utf8'):'';
 report(/\|\s*축\s*\|\s*항목\s*\|\s*AI가 처음 준 것\s*\|\s*내가 바꾼 것\s*\|\s*바꾼 이유\s*\|/.test(checklist),'CHECKLIST 지정 열');
-report(!checklist.includes('- [ ]'),'수동 체크리스트 완료','체크 표시는 실제 검증 후에만 변경');
+const historyPath=resolve(root,'docs/checklist-history.md');
+const submissionStatus=existsSync(historyPath)?readFileSync(historyPath,'utf8'):checklist;
+report(submissionStatus.includes('- [x]')&&!submissionStatus.includes('- [ ]'),'수동 체크리스트 완료','상세 제출 상태의 체크 표시는 실제 검증 후에만 변경');
 try {
   const stamps=execFileSync('git',['log','--format=%ct'],{cwd:root,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim().split(/\s+/).filter(Boolean);
   const format=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
