@@ -43,6 +43,9 @@
 | 디자인 | 4일차 첫 화면 앱 소개 | 대시보드 제목과 날짜 | 면접노트 제목과 일정·질문지·연습 기록 관리 설명 | 앱의 용도를 짧게 전달. [전](screenshots/2026-12-08/03-home-introduction/before/home.png) · [후](screenshots/2026-12-08/03-home-introduction/after/home.png) |
 | 기능·오류 처리 | 4일차 학생부 인식과 재사용 | 줄별 활동 키워드 필터·임시 저장 | 문단·페이지 연결과 꼬리말 정리, 활동 선택 제거, 학생별 저장·교체·삭제·재생성 | 정상 본문 누락과 반복 업로드 해소. [전](screenshots/2026-12-08/04-student-record-reuse/before/student-record.png) · [후](screenshots/2026-12-08/04-student-record-reuse/after/student-record.png), 가상 PDF·OCR·모의 API 검증 |
 | 기능·디자인 | 5일차 결과 입력·달력 | 지원 정보 수정 안에서 1단계만 입력, 달력은 인원 수 표시 | 학생 관리·일정의 결과 입력 버튼, 1단계·최종 결과 및 최종 발표일, 이름·대학·일정 표시와 네 종류 색상, 불합격 제외·회색 표시 | 합불 결과와 면접 대상을 빠르게 확인. [전](screenshots/2026-12-08/06-results-calendar/before/calendar.png) · [후](screenshots/2026-12-09/01-results-calendar/after/calendar.png) |
+| 사용성 | 5일차 첫 사용 안내 | 첫 화면에 사용 순서 없음 | 첫 화면 하단 네 단계 안내·바로가기 | 등록부터 연습까지 흐름 이해. [전](screenshots/2026-12-09/02-onboarding-and-planning/before/guide.png) · [후](screenshots/2026-12-09/02-onboarding-and-planning/after/guide.png) |
+| 기능 | 5일차 지원 대학 자동 입력 | 대학·학과 직접 입력 | 한 곳 자동 선택·복수 지원 선택·직접 입력 유지 | 학생 지원 정보 재입력 감소. [전](screenshots/2026-12-09/02-onboarding-and-planning/before/application.png) · [후](screenshots/2026-12-09/02-onboarding-and-planning/after/application.png) |
+| 기능 | 5일차 연습 계획 예약 | 학생별 기록 안에 예약 기능 위치 | 예약 버튼·준비 상태 안내·달력에서 바로 예약 | 질문지 없이 일정부터 계획. [전](screenshots/2026-12-09/02-onboarding-and-planning/before/planning.png) · [후](screenshots/2026-12-09/02-onboarding-and-planning/after/planning.png) |
 
 ## 증거 확인
 

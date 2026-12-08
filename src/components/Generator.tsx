@@ -17,7 +17,7 @@ interface Props extends DataProps{apiKey:string;demo:boolean;onPractice?:(id:str
 export default function Generator({data,onChange,apiKey,demo,onPractice}:Props){
  const [library,setLibrary]=useState(false);const [setPage,setSetPage]=useState(1);const [setSearch,setSetSearch]=useState('');
  const [type,setType]=useState<InterviewType|''>('');
- const [studentId,setStudentId]=useState('');
+ const [studentId,setStudentId]=useState('');const [applicationId,setApplicationId]=useState('');
  const [university,setUniversity]=useState('');const [department,setDepartment]=useState('');
  const [count,setCount]=useState(10);const [activeSetId,setActiveSetId]=useState('');
  const [error,setError]=useState('');const [message,setMessage]=useState('');
@@ -30,6 +30,7 @@ export default function Generator({data,onChange,apiKey,demo,onPractice}:Props){
  const controller=useRef<AbortController|null>(null);const readController=useRef<AbortController|null>(null);
  const latest=useRef({data,onChange});latest.current={data,onChange};
  useEffect(()=>()=>{controller.current?.abort();readController.current?.abort();},[]);
+ const studentApplications=data.applications.filter(a=>a.studentId===studentId);
  const currentStudent=data.students.find(s=>s.id===studentId);
  const activeSet=data.questionSets.find(q=>q.id===activeSetId);
  const filteredSets=data.questionSets.filter(q=>[q.title,q.university,q.department,data.students.find(s=>s.id===q.studentId)?.name].filter(Boolean).join(' ').toLowerCase().includes(setSearch.toLowerCase()));
@@ -39,7 +40,7 @@ export default function Generator({data,onChange,apiKey,demo,onPractice}:Props){
  function resetPreview(){setPreview(null);setConfirmed(false);setFreeConfirmed(false);setError('');}
  function clearLocal(){readController.current?.abort();readController.current=null;setReading(false);setProgress(null);setLocalText('');setMessage('');resetPreview();}
  function changeType(value:InterviewType|''){resetPreview();setType(value);}
- function changeStudent(id:string){clearLocal();setStudentId(id);const record=data.students.find(s=>s.id===id)?.record;setLocalText(record?.text||'');}
+ function changeStudent(id:string){const apps=data.applications.filter(a=>a.studentId===id);const app=apps.length===1?apps[0]:undefined;setApplicationId(app?.id||'');setUniversity(app?.university||'');setDepartment(app?.department||'');clearLocal();setStudentId(id);const record=data.students.find(s=>s.id===id)?.record;setLocalText(record?.text||'');}
 
  function saveRecord(text:string){
   if(!text.trim()||text.length>100000){setError('인식 내용이 비어 있거나 100,000자를 초과합니다. 내용을 확인해 주세요.');return false;}
@@ -104,8 +105,9 @@ export default function Generator({data,onChange,apiKey,demo,onPractice}:Props){
    <fieldset className="form-grid" disabled={busy}>
     <label className="field">면접 유형<select required value={type} onChange={e=>changeType(e.target.value as InterviewType|'')}><option value="">유형 선택</option>{interviewTypes.map(t=><option key={t}>{t}</option>)}</select></label>
     <label className="field">대상 학생<select required value={studentId} onChange={e=>changeStudent(e.target.value)}><option value="">학생 선택</option>{data.students.map(s=><option key={s.id} value={s.id}>{s.number} {s.name}</option>)}</select></label>
-    <label className="field">대학<input required list="generator-universities" maxLength={100} value={university} onChange={e=>{setUniversity(e.target.value);resetPreview();}} placeholder="예: 고려대학교"/><datalist id="generator-universities">{universities.map(v=><option key={v} value={v}/>)}</datalist></label>
-    <label className="field">학과·전공<input required maxLength={100} value={department} onChange={e=>{setDepartment(e.target.value);resetPreview();}} placeholder="예: 경영학과"/></label>
+    {studentApplications.length>0&&<label className="field">지원 대학·학과 선택<select value={applicationId} onChange={e=>{const app=studentApplications.find(a=>a.id===e.target.value);setApplicationId(e.target.value);setUniversity(app?.university||'');setDepartment(app?.department||'');resetPreview();}}><option value="">대학 선택 / 직접 입력</option>{studentApplications.map(a=><option key={a.id} value={a.id}>{a.university} · {a.department}{a.stage==='불합격'?' (1단계 불합격)':''}</option>)}</select></label>}
+    <label className="field">대학<input readOnly={!!applicationId} required list="generator-universities" maxLength={100} value={university} onChange={e=>{setUniversity(e.target.value);resetPreview();}} placeholder="예: 고려대학교"/><datalist id="generator-universities">{universities.map(v=><option key={v} value={v}/>)}</datalist></label>
+    <label className="field">학과·전공<input readOnly={!!applicationId} required maxLength={100} value={department} onChange={e=>{setDepartment(e.target.value);resetPreview();}} placeholder="예: 경영학과"/></label>
     <label className="field">본질문 수<select value={count} onChange={e=>{setCount(Number(e.target.value));resetPreview();}}>{Array.from({length:10},(_,i)=>i+1).map(n=><option key={n} value={n}>{n}개</option>)}</select></label>
    </fieldset>
    {!data.students.length&&<p className="alert">학생 관리 탭에서 학생을 먼저 등록해 주세요.</p>}

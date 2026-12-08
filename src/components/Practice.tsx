@@ -33,7 +33,7 @@ export default function Practice({data,onChange,initialQuestionSetId,onInitialSe
  function open(record:PracticeRecord){const next=clone(record);setStudentId(next.studentId);setDraft(next);setBaseline(JSON.stringify(next));setPicker(false);setPickerPage(1);setMessage('');window.scrollTo(0,0);}
  useEffect(()=>{
   if(!initialPracticeId){consumedRecord.current='';return;}if(consumedRecord.current===initialPracticeId)return;
-  consumedRecord.current=initialPracticeId;const record=data.practices.find(item=>item.id===initialPracticeId);
+  consumedRecord.current=initialPracticeId;if(initialPracticeId==='new'){open(blankPractice());onInitialPracticeConsumed?.();return;}const record=data.practices.find(item=>item.id===initialPracticeId);
   if(record)open(record);else setMessage('선택한 연습 기록을 찾을 수 없어요.');onInitialPracticeConsumed?.();
  },[initialPracticeId,data.practices,onInitialPracticeConsumed]);
  useEffect(()=>{
@@ -77,7 +77,7 @@ export default function Practice({data,onChange,initialQuestionSetId,onInitialSe
   if(draft.questionSetId&&(!selectedSet||!compatible(selectedSet,draft.studentId,application))){setMessage('선택한 대학에 맞는 질문지를 다시 가져와 주세요.');return;}
   if(!draft.date||!Number.isFinite(new Date(draft.date).getTime())){setMessage('연습 일시를 입력해 주세요.');return;}
   if(draft.status==='완료'&&!selectedSet?.questions.length){setMessage('완료로 저장하려면 질문지를 먼저 가져와 주세요. 일정만 예약할 때는 준비 상태로 저장하세요.');return;}
-  const saved={...draft,id:draft.id||uid()};onChange({...data,practices:draft.id?data.practices.map(item=>item.id===draft.id?saved:item):[...data.practices,saved]});setDraft(saved);setBaseline(JSON.stringify(saved));setStudentId(saved.studentId);setMessage('모의면접 기록을 브라우저에 저장했어요.');
+  const saved={...draft,id:draft.id||uid()};onChange({...data,practices:draft.id?data.practices.map(item=>item.id===draft.id?saved:item):[...data.practices,saved]});setDraft(saved);setBaseline(JSON.stringify(saved));setStudentId(saved.studentId);setMessage(saved.status==='준비'?'연습 일정을 예약했습니다. 면접 일정 달력에서 확인할 수 있습니다.':'모의면접 기록을 브라우저에 저장했어요.');
  }
  function remove(){if(!draft?.id||!window.confirm('이 모의면접 일정과 답변·피드백을 삭제할까요?'))return;onChange({...data,practices:data.practices.filter(item=>item.id!==draft.id)});setDraft(null);setBaseline('');setMessage('연습 기록을 삭제했어요.');}
  function moveRecord(offset:number){const next=allRecords[recordIndex+offset];if(next&&leave())open(next);}
@@ -90,7 +90,7 @@ export default function Practice({data,onChange,initialQuestionSetId,onInitialSe
    {sets.length?sets.slice((pagePicker-1)*6,pagePicker*6).map(set=><div className="list-card" key={set.id}><h3>{set.title}</h3><p className="muted">{set.type} · 본질문 {set.questions.length}개 · {new Date(set.createdAt).toLocaleDateString('ko-KR')}{!set.applicationId&&!set.university&&!set.department?' · 대학 정보 없는 이전/공통 질문지':''}</p><button className="btn primary" aria-label={`이 질문지 가져오기: ${set.title}`} onClick={()=>importSet(set)}>이 질문지 가져오기</button></div>):<div className="empty-state">가져올 질문지가 없어요. 질문 만들기에서 해당 학생·대학·학과의 질문지를 먼저 생성해 주세요.</div>}
    <Pagination page={pagePicker} total={sets.length} pageSize={6} onPage={setPickerPage} label="가져올 질문지"/>
   </section>:<section className="panel" aria-label="모의면접 기록 편집"><form onSubmit={save}>
-   <h2>이번 회차 기본 정보</h2><div className="form-grid">
+   <h2>연습 계획</h2><p className="helper">학생·대학·일시만 정하고 준비 상태로 저장하면 달력에 표시됩니다. 질문지와 답변은 나중에 추가할 수 있습니다.</p><div className="form-grid">
     <label className="field">연습 학생<select value={draft.studentId} disabled={!!draft.id} onChange={event=>{if(hasContent()&&!window.confirm('학생을 바꾸면 작성한 답변과 피드백을 초기화해요. 변경할까요?'))return;setDraft({...blankPractice(event.target.value),date:draft.date});setStudentId(event.target.value);}}><option value="">학생 선택</option>{data.students.map(item=><option key={item.id} value={item.id}>{item.name} {item.number}</option>)}</select></label>
     <label className="field">지원 대학<select value={draft.applicationId} onChange={event=>chooseApplication(event.target.value)}><option value="">대학 선택</option>{applications.map(item=><option key={item.id} value={item.id}>{item.university} · {item.department}{item.stage==='불합격'?' (불합격)':''}</option>)}</select></label>
     <label className="field">연습 일시<input type="datetime-local" value={draft.date} onChange={event=>update('date',event.target.value)}/></label>
@@ -116,7 +116,7 @@ export default function Practice({data,onChange,initialQuestionSetId,onInitialSe
    <Pagination page={pageHistory} total={records.length} pageSize={8} onPage={setHistoryPage} label="연습 기록"/>
   </section>
  </section>;
- return <section className="practice-workspace"><header className="page-heading"><div><p className="eyebrow">MOCK INTERVIEW</p><h1 ref={heading} tabIndex={-1}>모의면접</h1><p className="muted">학생을 선택하면 지원 대학별 연습 기록을 모아 볼 수 있어요.</p></div><span className="badge">{data.students.length}명</span></header><label className="field practice-search">학생·대학 검색<input type="search" value={search} onChange={event=>{setSearch(event.target.value);setCardPage(1);}} placeholder="학생 이름, 번호, 대학 또는 학과"/></label>{alert}
+ return <section className="practice-workspace"><header className="page-heading"><div><p className="eyebrow">MOCK INTERVIEW</p><h1 ref={heading} tabIndex={-1}>모의면접</h1><p className="muted">학생을 선택하면 지원 대학별 연습 기록을 모아 볼 수 있어요.</p></div><div className="toolbar"><span className="badge">{data.students.length}명</span><button className="btn primary" disabled={!data.students.length} onClick={()=>open(blankPractice())}>+ 연습 일정 예약</button></div></header><label className="field practice-search">학생·대학 검색<input type="search" value={search} onChange={event=>{setSearch(event.target.value);setCardPage(1);}} placeholder="학생 이름, 번호, 대학 또는 학과"/></label>{alert}
   <div className="practice-student-grid">{students.slice((pageCards-1)*6,pageCards*6).map(item=>{const apps=data.applications.filter(app=>app.studentId===item.id),history=data.practices.filter(record=>record.studentId===item.id);return <button className="practice-student-card" key={item.id} aria-label={`${item.name} 모의면접 기록`} onClick={()=>{setStudentId(item.id);setUniversityFilter('');setStatusFilter('');setHistoryPage(1);setMessage('');}}><span className="practice-card-heading"><span className="avatar">{item.name.slice(-2)}</span><strong>{item.name}</strong><span className="muted">{item.number}</span></span><span className="practice-colleges">{apps.length?apps.slice(0,3).map(app=><span key={app.id}><strong>{app.university}</strong><span>{app.department}</span></span>):<span>지원 대학 미등록</span>}{apps.length>3&&<small>외 {apps.length-3}개 지원 · 카드에서 확인</small>}</span><span className="practice-card-footer">연습 {history.length}회 · 완료 {history.filter(record=>record.status==='완료').length}회 <span aria-hidden="true">→</span></span></button>;})}</div>
   {!students.length&&<div className="panel empty-state"><h2>{data.students.length?'검색 결과가 없어요':'학생을 먼저 등록해 주세요'}</h2><p>{data.students.length?'이름·번호·대학 검색어를 바꿔 보세요.':'학생 관리에서 학생과 지원 대학을 등록하면 연습을 시작할 수 있어요.'}</p></div>}
   <Pagination page={pageCards} total={students.length} pageSize={6} onPage={setCardPage} label="모의면접 학생"/>
