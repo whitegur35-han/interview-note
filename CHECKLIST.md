@@ -46,6 +46,7 @@
 | 사용성 | 5일차 첫 사용 안내 | 첫 화면에 사용 순서 없음 | 첫 화면 하단 네 단계 안내·바로가기 | 등록부터 연습까지 흐름 이해. [전](screenshots/2026-12-09/02-onboarding-and-planning/before/guide.png) · [후](screenshots/2026-12-09/02-onboarding-and-planning/after/guide.png) |
 | 기능 | 5일차 지원 대학 자동 입력 | 대학·학과 직접 입력 | 한 곳 자동 선택·복수 지원 선택·직접 입력 유지 | 학생 지원 정보 재입력 감소. [전](screenshots/2026-12-09/02-onboarding-and-planning/before/application.png) · [후](screenshots/2026-12-09/02-onboarding-and-planning/after/application.png) |
 | 기능 | 5일차 연습 계획 예약 | 학생별 기록 안에 예약 기능 위치 | 예약 버튼·준비 상태 안내·달력에서 바로 예약 | 질문지 없이 일정부터 계획. [전](screenshots/2026-12-09/02-onboarding-and-planning/before/planning.png) · [후](screenshots/2026-12-09/02-onboarding-and-planning/after/planning.png) |
+| 사용성 | 5일차 달력 날짜에서 예약 | 별도 연습 일정 예약 버튼으로 이동 | 날짜 클릭 시 같은 화면에서 학생·대학·시간 입력 후 선택 날짜에 저장, 별도 예약 버튼 제거 | 날짜를 다시 입력하지 않고 일정 맥락에서 예약. [전](screenshots/2026-12-09/03-calendar-booking/before/calendar.png) · [후](screenshots/2026-12-09/03-calendar-booking/after/calendar.png) |
 
 ## 증거 확인
 
