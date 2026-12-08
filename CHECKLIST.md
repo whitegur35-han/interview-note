@@ -22,9 +22,6 @@
 
 | 축 | 항목 | AI가 처음 준 것 | 내가 바꾼 것 | 바꾼 이유 |
 |---|---|---|---|---|
-| 기능·오류 처리 | 학생부 인식과 재사용 | 줄별 활동 키워드 필터·임시 저장 | 문단·페이지 연결과 꼬리말 정리, 활동 선택 제거, 학생별 저장·교체·삭제·재생성 | 정상 본문 누락과 반복 업로드 해소. [전](screenshots/2026-12-08/04-student-record-reuse/before/student-record.png) · [후](screenshots/2026-12-08/04-student-record-reuse/after/student-record.png), 가상 PDF·OCR·모의 API 검증 |
-| 디자인 | 첫 화면 앱 소개 | 대시보드 제목과 날짜 | 면접노트 제목과 일정·질문지·연습 기록 관리 설명 | 앱의 용도를 짧게 전달. [전](screenshots/2026-12-08/03-home-introduction/before/home.png) · [후](screenshots/2026-12-08/03-home-introduction/after/home.png) |
-| 디자인 | 대시보드 간결화·색상 통일 | 큰 홍보 문구와 초록색·파란색 혼용 | 대시보드·면접 일정·면접 연습 중심 배치, 회색·남색·파란색 통일, 중복 안내 축소 | 핵심 기록을 바로 확인. [전](screenshots/2026-12-08/02-clean-dashboard/before/dashboard.png) · [후](screenshots/2026-12-08/02-clean-dashboard/after/dashboard.png), PC·모바일 6개 메뉴 화면 폭 확인 |
 | 디자인 | 개선 1: 정보 우선순위·상태 구분 | 기본 메뉴와 단순 목록 | 승인된 계획에 따라 에이전트가 탐색 메뉴·요약 카드·날짜 타일·모바일 폼 개선 | 다가오는 면접과 다음 행동을 쉽게 확인하도록 함. docs/improvement-1.md |
 | 디자인 | 개선 2: 질문 생성·출처 확인 | 수동 참고자료 입력만 제공 | 사용자 요청으로 대학·계열·유형별 PDF 요약 선택과 질문별 파일·쪽수 표시 추가 | 참고자료가 실제 요청에 들어가는지 확인하고 근거를 추적하도록 함. docs/improvement-2.md |
 | 디자인 | 개선 3: 입력 단순화·질문지 일괄 표시 | 자료 선택·출처 목록과 수정용 입력칸 중심 | 사용자 요청으로 대학·학과·개수 중심 입력, 질문지 읽기 화면·답안 숨김 인쇄·바로 연습 추가 | 10개 질문을 한 번에 사용하고 여러 연습 세트를 관리하도록 함. 모바일·개수 오류도 검증. docs/improvement-3.md |
@@ -39,10 +36,12 @@
 | 디자인·기능 | 3일차 학생별 모의면접 | 모든 학생의 긴 기록과 편집 화면이 함께 표시됨 | 대학·학과가 표시되는 학생 카드 → 간략한 누적 기록 목록 → 회차별 독립 페이지, 대학별 질문지 가져오기 | 학생별 변화를 누적 관리하고 원하는 회차를 빠르게 열기 위해 |
 | 사용자 수정 | 3일차 회차 이동의 의미 | 에이전트가 질문별 페이지 이동까지 추가하려고 구현함 | 사용자 정정에 따라 한 회차의 모든 질문·답변·피드백은 한 페이지 유지, 이전·다음은 다른 회차 기록으로 이동 | “맞아. 한 회차 전체를 한 페이지에”라는 실제 확인 답변 반영 |
 | 사용성·모바일 | 3일차 긴 목록 정리 | 학생·저장 질문지·업로드 미리보기 등이 길게 나열됨 | 목록·활동 후보·미리보기 페이지 분리, 질문지 목록 전용 화면, 작업 공간 메뉴 분리, 저장 전 이동 확인 | 불필요한 스크롤과 입력 유실 방지. screenshots/2026-12-07/01-calendar-and-practice/record.md |
-
 | 기능 | 4일차 학생 등록 | CSV에서 학번·이름 중심으로 등록 | HTML 양식 및 개별 등록에서 학번·이름·대학·학과·발표일·면접일 저장 | 지원 정보와 일정을 한 번에 관리 · [전](screenshots/2026-12-08/01-registration-questions-theme/before/registration.png) / [후](screenshots/2026-12-08/01-registration-questions-theme/after/registration.png) |
 | 기능 | 4일차 질문지 | 인적성·제시문 API, 학생부 로컬 초안 | 기본 인적성·학과 예시는 API 없이 제공하고 학생부 맞춤은 확인한 발췌만 API에 전송. 제시문 신규 생성 제외 | 키 없이도 연습하고 학생부 전송 범위를 직접 확인 · [전](screenshots/2026-12-08/01-registration-questions-theme/before/questions.png) / [후](screenshots/2026-12-08/01-registration-questions-theme/after/questions.png) |
 | 디자인 | 4일차 색감 | 녹색 중심 화면 | 연회색 배경, 청남색·파란색 강조, 호버 및 반투명 표면 | 메뉴 상태와 주요 동작을 구분 · [전](screenshots/2026-12-08/01-registration-questions-theme/before/design.png) / [후](screenshots/2026-12-08/01-registration-questions-theme/after/design.png) |
+| 디자인 | 4일차 대시보드 간결화·색상 통일 | 큰 홍보 문구와 초록색·파란색 혼용 | 대시보드·면접 일정·면접 연습 중심 배치, 회색·남색·파란색 통일, 중복 안내 축소 | 핵심 기록을 바로 확인. [전](screenshots/2026-12-08/02-clean-dashboard/before/dashboard.png) · [후](screenshots/2026-12-08/02-clean-dashboard/after/dashboard.png), PC·모바일 6개 메뉴 화면 폭 확인 |
+| 디자인 | 4일차 첫 화면 앱 소개 | 대시보드 제목과 날짜 | 면접노트 제목과 일정·질문지·연습 기록 관리 설명 | 앱의 용도를 짧게 전달. [전](screenshots/2026-12-08/03-home-introduction/before/home.png) · [후](screenshots/2026-12-08/03-home-introduction/after/home.png) |
+| 기능·오류 처리 | 4일차 학생부 인식과 재사용 | 줄별 활동 키워드 필터·임시 저장 | 문단·페이지 연결과 꼬리말 정리, 활동 선택 제거, 학생별 저장·교체·삭제·재생성 | 정상 본문 누락과 반복 업로드 해소. [전](screenshots/2026-12-08/04-student-record-reuse/before/student-record.png) · [후](screenshots/2026-12-08/04-student-record-reuse/after/student-record.png), 가상 PDF·OCR·모의 API 검증 |
 
 ## 증거 확인
 
