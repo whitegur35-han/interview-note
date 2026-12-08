@@ -84,7 +84,7 @@ test('달력에 면접·발표·모의면접 표시·종류 필터·날짜 상�
  const data=fixture();data.practices.forEach(p=>p.date='2026-12-15T15:30');await seed(page,data);await nav(page,'면접 일정');
  const calendar=page.getByRole('region',{name:'월간 면접 달력'});await expect(calendar).toBeVisible();await expect(calendar.getByRole('button',{name:'2026-12-15 일정 13건',exact:true})).toBeVisible();await calendar.getByRole('button',{name:'2026-12-15 일정 13건',exact:true}).click();
  const daily=page.getByRole('region',{name:'선택한 날짜 일정'});await expect(daily.locator('.calendar-detail-row')).toHaveCount(5);await expect(daily).toContainText('면접');await expect(daily).toContainText('모의면접');await capture(page,'mixed-calendar');await page.getByRole('button',{name:'날짜 일정 다음 페이지',exact:true}).click();await expect(daily.locator('.calendar-detail-row')).toHaveCount(5);
- await page.getByRole('button',{name:'발표',exact:true}).click();await expect(calendar.getByRole('button',{name:'2026-12-17 일정 1건',exact:true})).toBeVisible();await calendar.getByRole('button',{name:'2026-12-17 일정 1건',exact:true}).click();await expect(daily.locator('.calendar-detail-row')).toHaveCount(1);await expect(daily).toContainText('환경공학과');await expect(daily).toContainText('발표');
+ await page.getByRole('button',{name:'1단계 발표',exact:true}).click();await expect(calendar.getByRole('button',{name:'2026-12-17 일정 1건',exact:true})).toBeVisible();await calendar.getByRole('button',{name:'2026-12-17 일정 1건',exact:true}).click();await expect(daily.locator('.calendar-detail-row')).toHaveCount(1);await expect(daily).toContainText('환경공학과');await expect(daily).toContainText('발표');
  await page.getByRole('button',{name:'모의면접',exact:true}).filter({has:page.locator('.event-dot')}).click();await calendar.getByRole('button',{name:'2026-12-15 일정 12건',exact:true}).click();await daily.getByRole('button',{name:'연습 기록 열기',exact:true}).first().click();await expect(page.getByRole('heading',{name:'모의면접 기록',exact:true})).toBeVisible();await expect(page.getByRole('textbox',{name:'질문 1 학생 답변',exact:true})).toBeVisible();
 });
 
@@ -98,6 +98,7 @@ test('질문지 보관함·문항 페이지·전체 보기와 인쇄·HTML 미�
 
 test('모바일 학생·달력·모의면접 목록과 회차 편집은 가로 넘침 없음',async({page})=>{
  await page.setViewportSize({width:390,height:844});await seed(page);
- for(const label of ['학생 관리','면접 일정','모의면접','질문 만들기','내 작업 공간']){await nav(page,label);await expect(page.locator('main h1')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);}
+ for(const label of ['학생 관리','면접 일정','면접 연습','질문 만들기','내 작업 공간']){await nav(page,label);await expect(page.locator('main h1')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);}
  await nav(page,'면접 연습');await page.locator('.practice-student-card').first().click();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);await page.locator('.practice-history-row').first().click();await expect(page.getByRole('textbox',{name:'질문 1 학생 답변',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);await page.getByRole('textbox',{name:'질문 1 학생 답변',exact:true}).fill('모바일 가상 답변');await page.getByRole('button',{name:'모의면접 저장',exact:true}).click();await expect.poll(async()=>(await stored(page)).practices.find(p=>p.id==='p12')?.answers.question1).toBe('모바일 가상 답변');
 });
+
