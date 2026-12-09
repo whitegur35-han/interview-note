@@ -1,9 +1,8 @@
 import {writeFile} from 'node:fs/promises';
 
 // Original instrumental bed, synthesized locally at 24 kHz.
-export async function writeScore(path) {
+export async function writeScore(path, seconds = 60) {
   const rate = 24000;
-  const seconds = 60;
   const samples = rate*seconds;
   const wave = Buffer.alloc(44+samples*2);
   wave.write('RIFF'); wave.writeUInt32LE(wave.length-8,4);

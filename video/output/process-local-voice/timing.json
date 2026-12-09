@@ -1,0 +1,67 @@
+[
+  {
+    "file": "local-voice-0.wav",
+    "rate": 1.0714887168141591,
+    "end": 5.340000000000001
+  },
+  {
+    "file": "local-voice-1.wav",
+    "rate": 1.142789552238806,
+    "end": 9.639999999999999
+  },
+  {
+    "file": "local-voice-2.wav",
+    "rate": 1.198017008797654,
+    "end": 17.94
+  },
+  {
+    "file": "local-voice-3.wav",
+    "rate": 1.0741107416879796,
+    "end": 31.94
+  },
+  {
+    "file": "local-voice-4.wav",
+    "rate": 1.1920787390029326,
+    "end": 41.94
+  },
+  {
+    "file": "local-voice-5.wav",
+    "rate": 1,
+    "end": 55.779954999999994
+  },
+  {
+    "file": "local-voice-6.wav",
+    "rate": 1.0740759590792839,
+    "end": 66.94
+  },
+  {
+    "file": "local-voice-7.wav",
+    "rate": 1.0158904092071612,
+    "end": 79.94
+  },
+  {
+    "file": "local-voice-8.wav",
+    "rate": 1.0206542521994133,
+    "end": 89.94000000000001
+  },
+  {
+    "file": "local-voice-9.wav",
+    "rate": 1.0287767263427108,
+    "end": 103.94000000000001
+  },
+  {
+    "file": "local-voice-10.wav",
+    "rate": 1,
+    "end": 117.29764200000001
+  },
+  {
+    "file": "local-voice-11.wav",
+    "rate": 1.017322278225807,
+    "end": 129.44
+  },
+  {
+    "file": "local-voice-12.wav",
+    "rate": 1.1940590551181083,
+    "end": 138.74
+  }
+]
